@@ -6,6 +6,8 @@
     ?preset=low|medium|high|ultra   graphics preset for this visit
     ?shot=0..6                      start at one of the fixed viewpoints
     ?time=<seconds>                 freeze the wind at this moment
+    ?hour=<0–24>                    time of day (18.5 is the golden hour)
+    ?weather=clear|cloudy|rain|fog  weather
     ?free                           fly around with a free camera instead of a character
                                     (the default with ?shot, unless ?player is given too)
     ?avatar=<id>                    which character to play (see public/assets/avatars/catalog.json)
@@ -24,14 +26,16 @@ import { Progress } from './core/progress.ts';
 import { createPipeline, createRenderer } from './render/pipeline.ts';
 import { PRESET_LABELS, PRESETS, loadGraphics, presetSettings, saveGraphics, type GraphicsSettings, type PresetName } from './settings/graphics.ts';
 import { createCharacterPicker } from './ui/character-picker.ts';
+import { createSkyPanel, type WeatherName } from './ui/sky-panel.ts';
 import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
 import { createGrass } from './world/grass.ts';
 import { SPAWN, placements, pondDistance, seats, trees } from './world/layout.ts';
 import { createProps } from './world/props.ts';
-import { createSky } from './world/sky.ts';
-import { SUN_COLOR, SUN_INTENSITY, createSunlight } from './world/sunlight.ts';
+import { createRain } from './world/rain.ts';
+import { DEFAULT_TIME, createSky, type Weather } from './world/sky.ts';
+import { createSunlight } from './world/sunlight.ts';
 import { buildMasks, createTerrain } from './world/terrain.ts';
 import { createTrees } from './world/trees.ts';
 import { createWater } from './world/water.ts';
@@ -54,6 +58,13 @@ const SHOTS: [number, number, number, number][] = [
   [10.5, -17.5, -1.62, -0.1],
 ];
 
+const WEATHERS: Record<WeatherName, Weather> = {
+  clear: { cloud: 0, rain: 0, fog: 0 },
+  cloudy: { cloud: 1, rain: 0, fog: 0 },
+  rain: { cloud: 1, rain: 1, fog: 0.15 },
+  fog: { cloud: 0.3, rain: 0, fog: 1 },
+};
+
 function fogDensity(viewDistance: number): number {
   // About 90% haze at the view distance.
   return Math.sqrt(Math.log(10)) / viewDistance;
@@ -74,7 +85,10 @@ async function start(): Promise<void> {
     return buildMasks(spots);
   });
 
-  const sky = await progress.run('Rozświetlam niebo', 2, () => createSky(renderer));
+  const startHour = params.has('hour') ? Number(params.get('hour')) : Number(readStored('goldenhour.hour') ?? DEFAULT_TIME);
+  const sky = await progress.run('Rozświetlam niebo', 2, () => createSky(renderer, Number.isFinite(startHour) ? startHour : DEFAULT_TIME));
+  const startWeather = WEATHERS[(params.get('weather') ?? readStored('goldenhour.weather') ?? 'clear') as WeatherName] ?? WEATHERS.clear;
+  sky.setWeather(startWeather, true);
   scene.add(sky.dome);
   scene.environment = sky.environment;
   // The sky light fills the shadows; a little under 1 keeps the low sun the main light.
@@ -83,15 +97,25 @@ async function start(): Promise<void> {
   scene.fog = fog;
 
   const sun = createSunlight(scene, sky.sunDirection, settings);
-  const sunRadiance = SUN_COLOR.clone().multiplyScalar(SUN_INTENSITY * 0.35);
-  // Haze glows warm towards the photo's sun, cooler away from it. Must run before anything compiles.
-  installAtmosphere(sky.skySunDirection, sky.horizonColor.clone().lerp(SUN_COLOR, 0.55).multiplyScalar(1.7));
+  /** Light of the sun (or moon) for effects that glow against it: grass and leaves backlit, dust. */
+  const sunRadiance = new THREE.Color();
+  const updateLight = () => {
+    sun.setDirection(sky.sunDirection);
+    sun.light.color.copy(sky.lightColor);
+    sun.light.intensity = sky.lightIntensity;
+    sun.light.shadow.intensity = 1 - 0.75 * sky.overcast;
+    sunRadiance.copy(sky.lightColor).multiplyScalar(sky.lightIntensity * 0.35);
+    scene.environment = sky.environment;
+    fog.color.copy(sky.horizonColor).multiplyScalar(0.92);
+    fog.density = fogDensity(settings.viewDistance) * (1 + 2.6 * sky.weather.fog + 0.7 * sky.weather.rain);
+  };
+  updateLight();
+  // Haze glows warm towards the sun, cooler away from it. Must run before anything compiles.
+  installAtmosphere();
 
-  // The disc light shafts stream from: where the sun sits in the sky photo, far away, never drawn itself.
-  const sunSource = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 24, 12),
-    new THREE.MeshBasicMaterial({ color: SUN_COLOR.clone().multiplyScalar(1.6), transparent: true, depthWrite: false, fog: false }),
-  );
+  // The disc light shafts stream from: where the sun sits in the sky, far away, never drawn itself.
+  const sunDiscMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(), transparent: true, depthWrite: false, fog: false });
+  const sunSource = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), sunDiscMaterial);
   sunSource.name = 'Sun disc';
 
   const terrain = await progress.run('Kładę ziemię i żwir', 3, () => createTerrain(masks, settings));
@@ -113,6 +137,11 @@ async function start(): Promise<void> {
   scene.add(props.group);
   props.setDetail(settings.detailDistance);
   treeSet.setDetail(settings.detailDistance);
+
+  const rain = createRain(settings.rainDrops);
+  scene.add(rain.mesh);
+  let wetness = sky.weather.rain;
+  const rainLight = new THREE.Color();
 
   const dust = createDust(Math.max(1, settings.dust), sky.skySunDirection, sunRadiance);
   dust.points.visible = settings.dust > 0;
@@ -159,6 +188,8 @@ async function start(): Promise<void> {
   syncResolution();
   // Count draw calls and triangles for the whole frame, not only the last post-processing pass.
   renderer.info.autoReset = false;
+  /** Small per-frame jobs added later in start-up (time flowing). */
+  const tickers: ((dt: number) => void)[] = [];
   const free = params.has('free') || (params.has('shot') && !params.has('player'));
   const walk = free ? createWalkCamera(camera, canvas) : null;
   const shot = SHOTS[Number(params.get('shot') ?? -1)] ?? SHOTS[0]!;
@@ -177,17 +208,29 @@ async function start(): Promise<void> {
   let time = frozenTime ?? 0;
 
   const updateWorld = (dt: number) => {
+    for (const tick of tickers) tick(dt);
+    sky.update(dt, camera);
+    updateLight();
+    // Light shafts only from a visible sun: they fade with clouds and at night.
+    sunDiscMaterial.color.copy(sky.lightColor).multiplyScalar(1.6 * THREE.MathUtils.clamp(sky.lightIntensity / 3, 0, 1));
+    props.setNight(THREE.MathUtils.smoothstep(-sky.sunElevation, -6, 3) * 0.9 + sky.weather.fog * 0.1, camera.position);
     if (walk) walk.update(dt);
     else if (forcedSpeed !== null) {
       avatar.setSpeed(forcedSpeed);
       avatar.update(dt);
     } else player.update(dt);
-    sky.follow(camera);
     const sunDistance = camera.far * 0.85;
     sunSource.position.copy(camera.position).addScaledVector(sky.skySunDirection, sunDistance);
     sunSource.scale.setScalar(sunDistance * 0.05);
     sunSource.updateMatrixWorld();
     dust.update(time, camera);
+    dust.points.visible = settings.dust > 0 && sky.lightIntensity > 0.8;
+    // Rain, and the ground that gets wet quickly and dries slowly.
+    rain.setAmount(sky.weather.rain);
+    rain.update(time, camera, rainLight.copy(sky.horizonColor).multiplyScalar(0.9));
+    wetness += (sky.weather.rain - wetness) * (1 - Math.exp(-dt * (sky.weather.rain > wetness ? 0.25 : 0.03)));
+    terrain.uniforms.wetness.value = wetness;
+    water.setRain(sky.weather.rain);
     sun.update(camera);
     grass.update(time, camera);
     water.update(time);
@@ -195,7 +238,7 @@ async function start(): Promise<void> {
     props.update(camera);
     // The reflection is small and rippled: simpler trees and no small plants look the same there.
     treeSet.setDetail(settings.detailDistance * 0.4);
-    water.renderReflection(renderer, scene, camera, [grass.mesh, dust.points, ...props.small]);
+    water.renderReflection(renderer, scene, camera, [grass.mesh, dust.points, rain.mesh, ...props.small]);
     treeSet.setDetail(settings.detailDistance);
   };
 
@@ -255,6 +298,41 @@ async function start(): Promise<void> {
       }
     },
   });
+  // Time of day and weather: T.
+  let weatherName: WeatherName = (Object.keys(WEATHERS) as WeatherName[]).find(k => WEATHERS[k] === startWeather) ?? 'clear';
+  let flowing = readStored('goldenhour.flowing') === '1';
+  let storeTimer = 0;
+  const skyPanel = createSkyPanel({
+    hour: () => sky.time,
+    weather: () => weatherName,
+    flowing: () => flowing,
+    onHour: (hours, dragging) => {
+      sky.setTime(hours, dragging);
+      writeStored('goldenhour.hour', String(hours));
+    },
+    onWeather: name => {
+      weatherName = name;
+      sky.setWeather(WEATHERS[name]);
+      writeStored('goldenhour.weather', name);
+    },
+    onFlowing: on => {
+      flowing = on;
+      writeStored('goldenhour.flowing', on ? '1' : '0');
+    },
+    onOpenChange: () => undefined,
+  });
+  tickers.push(dt => {
+    if (!flowing) return;
+    // An hour of the garden in two minutes.
+    sky.setTime(sky.time + dt / 120, true);
+    skyPanel.refresh();
+    storeTimer -= dt;
+    if (storeTimer <= 0) {
+      storeTimer = 10;
+      writeStored('goldenhour.hour', String(sky.time));
+    }
+  });
+
   if (!walk && !params.has('avatar') && !readStored('goldenhour.avatar')) picker.open();
   else {
     showHint();
@@ -337,7 +415,7 @@ function showHint(): void {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.innerHTML =
-    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · <kbd>C</kbd> postać · przytrzymaj mysz, żeby się rozejrzeć · <kbd>Shift</kbd> bieg · <kbd>Ctrl</kbd> spacer · <kbd>Q</kbd> pomachaj · <kbd>V</kbd> widok z oczu · kółko myszy: odległość · <kbd>1</kbd>–<kbd>4</kbd> jakość grafiki';
+    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · <kbd>C</kbd> postać · <kbd>T</kbd> pora dnia i pogoda · przytrzymaj mysz, żeby się rozejrzeć · <kbd>Shift</kbd> bieg · <kbd>Ctrl</kbd> spacer · <kbd>Q</kbd> pomachaj · <kbd>V</kbd> widok z oczu · kółko myszy: odległość · <kbd>1</kbd>–<kbd>4</kbd> jakość grafiki';
   document.body.append(hint);
   window.setTimeout(() => (hint.dataset.hidden = ''), 9000);
   window.setTimeout(() => hint.remove(), 11000);

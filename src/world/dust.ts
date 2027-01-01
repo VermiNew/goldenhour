@@ -33,8 +33,9 @@ export function createDust(count: number, sunDirection: THREE.Vector3, sunColor:
     uTime: { value: 0 },
     uCamera: { value: new THREE.Vector3() },
     uBox: { value: BOX },
-    uSunDir: { value: sunDirection.clone().normalize() },
-    uSunColor: { value: sunColor.clone() },
+    // Shared with the sky: they change with the time of day.
+    uSunDir: { value: sunDirection },
+    uSunColor: { value: sunColor },
     uPixelRatio: { value: 1 },
   };
 

@@ -34,7 +34,22 @@ required, we credit the authors anyway.
 <!-- assets:start -->
 | Asset | Kind | Used for | Name and authors | Source | Licence |
 | --- | --- | --- | --- | --- | --- |
-| `kloppenheim_06_puresky` | hdri | Golden hour sky and image-based lighting | Kloppenheim 06 (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/kloppenheim_06_puresky) | CC0 1.0 |
+| `kloofendal_misty_morning_puresky` | hdri | Sky: Fog | Kloofendal Misty Morning (Pure Sky): Greg Zaal | [Poly Haven](https://polyhaven.com/a/kloofendal_misty_morning_puresky) | CC0 1.0 |
+| `kloofendal_overcast_puresky` | hdri | Sky: Overcast and rain | Kloofendal Overcast (Pure Sky): Greg Zaal | [Poly Haven](https://polyhaven.com/a/kloofendal_overcast_puresky) | CC0 1.0 |
+| `kloppenheim_06_puresky` | hdri | Golden hour (18:30), sky and image-based lighting | Kloppenheim 06 (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/kloppenheim_06_puresky) | CC0 1.0 |
+| `qwantani_afternoon_puresky` | hdri | Sky: Afternoon (15:00) | Qwantani Afternoon (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_afternoon_puresky) | CC0 1.0 |
+| `qwantani_dawn_puresky` | hdri | Sky: Dawn (05:00) | Qwantani Dawn (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_dawn_puresky) | CC0 1.0 |
+| `qwantani_dusk_1_puresky` | hdri | Sky: Dusk (20:30) | Qwantani Dusk 1 (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_dusk_1_puresky) | CC0 1.0 |
+| `qwantani_dusk_2_puresky` | hdri | Sky: Late dusk (21:15) | Qwantani Dusk 2 (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_dusk_2_puresky) | CC0 1.0 |
+| `qwantani_late_afternoon_puresky` | hdri | Sky: Late afternoon (17:00) | Qwantani Late Afternoon (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_late_afternoon_puresky) | CC0 1.0 |
+| `qwantani_mid_morning_puresky` | hdri | Sky: Mid-morning (09:30) | Qwantani Mid Morning (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_mid_morning_puresky) | CC0 1.0 |
+| `qwantani_moon_noon_puresky` | hdri | Sky: Moon high (02:30) | Qwantani Moon Noon (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_moon_noon_puresky) | CC0 1.0 |
+| `qwantani_moonrise_puresky` | hdri | Sky: Moonrise (22:15) | Qwantani Moonrise (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_moonrise_puresky) | CC0 1.0 |
+| `qwantani_morning_puresky` | hdri | Sky: Morning (07:30) | Qwantani Morning (Pure Sky): Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_morning_puresky) | CC0 1.0 |
+| `qwantani_night_puresky` | hdri | Sky: Night (00:00) | Qwantani Night (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_night_puresky) | CC0 1.0 |
+| `qwantani_noon_puresky` | hdri | Sky: Noon (12:30) | Qwantani Noon (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_noon_puresky) | CC0 1.0 |
+| `qwantani_sunrise_puresky` | hdri | Sky: Sunrise (06:00) | Qwantani Sunrise (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_sunrise_puresky) | CC0 1.0 |
+| `qwantani_sunset_puresky` | hdri | Sky: Sunset (19:45) | Qwantani Sunset (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/qwantani_sunset_puresky) | CC0 1.0 |
 | `boulder_01` | model | Boulder on the hill | Boulder 01: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/boulder_01) | CC0 1.0 |
 | `concrete_cat_statue` | model | Cat statue in a flowerbed | Concrete Cat Statue: Rico Cilliers, Riley Queen | [Poly Haven](https://polyhaven.com/a/concrete_cat_statue) | CC0 1.0 |
 | `dandelion_01` | model | Dandelions in the meadow | Dandelion 01: Rob Tuytel, Rico Cilliers | [Poly Haven](https://polyhaven.com/a/dandelion_01) | CC0 1.0 |

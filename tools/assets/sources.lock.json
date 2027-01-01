@@ -1,4 +1,24 @@
 {
+  "hdri/kloofendal_misty_morning_puresky": {
+    "name": "Kloofendal Misty Morning (Pure Sky)",
+    "authors": [
+      "Greg Zaal"
+    ],
+    "source": "https://polyhaven.com/a/kloofendal_misty_morning_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Fog",
+    "filesHash": "ac12e666675b00fd703d0d6b2596e9a2dd2efe90"
+  },
+  "hdri/kloofendal_overcast_puresky": {
+    "name": "Kloofendal Overcast (Pure Sky)",
+    "authors": [
+      "Greg Zaal"
+    ],
+    "source": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Overcast and rain",
+    "filesHash": "f3d1fee9ab7e14cc43e9da35244c7460c795dd31"
+  },
   "hdri/kloppenheim_06_puresky": {
     "name": "Kloppenheim 06 (Pure Sky)",
     "authors": [
@@ -7,8 +27,150 @@
     ],
     "source": "https://polyhaven.com/a/kloppenheim_06_puresky",
     "license": "CC0-1.0",
-    "use": "Golden hour sky and image-based lighting",
+    "use": "Golden hour (18:30), sky and image-based lighting",
     "filesHash": "32a160eb0580bedda5929ba831209105e1e24947"
+  },
+  "hdri/qwantani_afternoon_puresky": {
+    "name": "Qwantani Afternoon (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_afternoon_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Afternoon (15:00)",
+    "filesHash": "9096d3cb6c1f1d33ef3711f72242c5ba9a06ab22"
+  },
+  "hdri/qwantani_dawn_puresky": {
+    "name": "Qwantani Dawn (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_dawn_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Dawn (05:00)",
+    "filesHash": "86962ab3841738cd57c0145fbe03914848804a42"
+  },
+  "hdri/qwantani_dusk_1_puresky": {
+    "name": "Qwantani Dusk 1 (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_dusk_1_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Dusk (20:30)",
+    "filesHash": "69f8dff1a69008b1a3bab349249308ac038a29ea"
+  },
+  "hdri/qwantani_dusk_2_puresky": {
+    "name": "Qwantani Dusk 2 (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Late dusk (21:15)",
+    "filesHash": "e7a26fbf92c52195321e54f09991aa9be837cdd9"
+  },
+  "hdri/qwantani_late_afternoon_puresky": {
+    "name": "Qwantani Late Afternoon (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_late_afternoon_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Late afternoon (17:00)",
+    "filesHash": "ef1262197a175d21e4ca866e8326f16a468e3156"
+  },
+  "hdri/qwantani_mid_morning_puresky": {
+    "name": "Qwantani Mid Morning (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_mid_morning_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Mid-morning (09:30)",
+    "filesHash": "62888754ce8ff8f2af907d56c882feab8174b4cc"
+  },
+  "hdri/qwantani_moon_noon_puresky": {
+    "name": "Qwantani Moon Noon (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_moon_noon_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Moon high (02:30)",
+    "filesHash": "95308bd977cf8fe9d10ef949c4badf23ee94e1aa"
+  },
+  "hdri/qwantani_moonrise_puresky": {
+    "name": "Qwantani Moonrise (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_moonrise_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Moonrise (22:15)",
+    "filesHash": "8631c563bb0ddc10c58c95b5e4292a4d1d880b46"
+  },
+  "hdri/qwantani_morning_puresky": {
+    "name": "Qwantani Morning (Pure Sky)",
+    "authors": [
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_morning_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Morning (07:30)",
+    "filesHash": "81882c7404280a77b1dd9b8265c98e1e72b0f24a"
+  },
+  "hdri/qwantani_night_puresky": {
+    "name": "Qwantani Night (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_night_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Night (00:00)",
+    "filesHash": "0478aaabb44e4947e5853f496f59433bf6d72af4"
+  },
+  "hdri/qwantani_noon_puresky": {
+    "name": "Qwantani Noon (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_noon_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Noon (12:30)",
+    "filesHash": "5602a3dd5e5e442ed4b30f263c80ca0adc7548e3"
+  },
+  "hdri/qwantani_sunrise_puresky": {
+    "name": "Qwantani Sunrise (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_sunrise_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Sunrise (06:00)",
+    "filesHash": "7fe5b6232b0636a24e12222f9ae3fbe0953bddd4"
+  },
+  "hdri/qwantani_sunset_puresky": {
+    "name": "Qwantani Sunset (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/qwantani_sunset_puresky",
+    "license": "CC0-1.0",
+    "use": "Sky: Sunset (19:45)",
+    "filesHash": "7f17234a9ad8ea052cfa810ddd2892bf5ecee0c6"
   },
   "model/boulder_01": {
     "name": "Boulder 01",

@@ -20,6 +20,8 @@ export interface Water {
   update(time: number): void;
   /** Draws the mirrored scene into the reflection texture; call before the frame is drawn. */
   renderReflection(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, hidden: THREE.Object3D[]): void;
+  /** 0 dry … 1 steady rain: rings from the drops on the water. */
+  setRain(amount: number): void;
   /** Reflection resolution as a fraction of the screen; 0 turns planar reflections off. */
   setReflectionScale(scale: number, width: number, height: number): void;
 }
@@ -43,6 +45,7 @@ export function createWater(masks: GroundMasks): Water {
     uReflection: { value: reflector.getRenderTarget().texture },
     uReflMatrix: { value: reflectorUniforms.textureMatrix!.value as THREE.Matrix4 },
     uPlanar: { value: 0 },
+    uRain: { value: 0 },
   };
 
   const material = new THREE.MeshStandardMaterial({
@@ -89,6 +92,9 @@ export function createWater(masks: GroundMasks): Water {
       mesh.visible = true;
       hidden.forEach((o, i) => (o.visible = was[i]!));
     },
+    setRain(amount) {
+      uniforms.uRain.value = amount;
+    },
     setReflectionScale(scale, width, height) {
       reflectionScale = scale;
       uniforms.uPlanar.value = scale > 0 ? 1 : 0;
@@ -114,8 +120,26 @@ float wNoise(vec2 p) {
   vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(wHash(i), wHash(i + vec2(1, 0)), u.x), mix(wHash(i + vec2(0, 1)), wHash(i + vec2(1, 1)), u.x), u.y);
 }
-float wWaves(vec2 p) {
+uniform float uRain;
+// Rings spreading from raindrops: a grid of cells, each with a drop at a random moment.
+float wRings(vec2 p) {
+  vec2 cell = floor(p * 2.2);
   float h = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 c = cell + vec2(float(i), float(j));
+      float rnd = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+      vec2 centre = (c + vec2(fract(rnd * 7.13), fract(rnd * 3.71))) / 2.2;
+      float t = fract(uTime * 0.9 + rnd);
+      float d = length(p - centre);
+      float ring = sin((d - t * 0.5) * 60.0) * smoothstep(0.08, 0.0, abs(d - t * 0.5)) * (1.0 - t);
+      h += ring;
+    }
+  }
+  return h;
+}
+float wWaves(vec2 p) {
+  float h = uRain * wRings(p) * 0.12;
   h += wNoise(p * 0.9 + vec2(uTime * 0.18, uTime * 0.07)) * 0.5;
   h += wNoise(p * 2.3 - vec2(uTime * 0.11, uTime * 0.21)) * 0.3;
   h += wNoise(p * 5.7 + vec2(uTime * 0.31, -uTime * 0.16)) * 0.2;

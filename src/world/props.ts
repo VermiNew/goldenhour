@@ -23,7 +23,16 @@ export interface Props {
   update(camera: THREE.Camera): void;
   /** Scales every switch distance (graphics presets: less detail on weaker computers). */
   setDetail(scale: number): void;
+  /**
+    Lamps: 0 off (daylight), 1 fully on. The glass glows, and the few lamps
+    nearest to `near` light the ground around them with real lights.
+  */
+  setNight(amount: number, near: THREE.Vector3): void;
 }
+
+/** Lamps with a real light at once: the nearest ones; the others only glow. */
+const LAMP_LIGHTS = 3;
+const LAMP_COLOR = new THREE.Color().setRGB(1.0, 0.66, 0.36, THREE.SRGBColorSpace);
 
 /** Distance (m) up to which the full model is used, and beyond which small plants are not drawn. */
 const NEAR_DISTANCE = 26;
@@ -76,6 +85,7 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
   }
   const sets: ModelSet[] = [];
   const smallProps: THREE.Object3D[] = [];
+  const glass: THREE.MeshStandardMaterial[] = [];
 
   const prepareMaterial = (material: THREE.MeshStandardMaterial) => {
     if (/glass/i.test(material.name)) {
@@ -85,6 +95,7 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
       material.depthWrite = false;
       material.emissive = LANTERN_GLOW;
       material.emissiveIntensity = 0.9;
+      glass.push(material);
     } else if (material.alphaTest > 0 || material.transparent) {
       // Foliage cards: cut out cleanly instead of blending, so they sort and shadow correctly.
       material.transparent = false;
@@ -185,9 +196,31 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
     lastCamera.copy(cameraPosition);
   };
 
+  // Lamp heads: the glass lantern sits about 3.45 m up the 3.87 m post.
+  const lampHeads = placements
+    .filter(p => p.model === 'street_lamp_01')
+    .map(p => new THREE.Vector3(p.x, heightAt(p.x, p.z) + 3.45 * p.scale, p.z));
+  const lampLights = Array.from({ length: Math.min(LAMP_LIGHTS, lampHeads.length) }, () => {
+    const light = new THREE.PointLight(LAMP_COLOR, 0, 18, 2);
+    light.name = 'Lamp light';
+    group.add(light);
+    return light;
+  });
+  let lampTimer = 0;
+
   return {
     group,
     small: smallProps,
+    setNight(amount, near) {
+      for (const m of glass) m.emissiveIntensity = 0.9 + amount * 7;
+      lampTimer -= 1;
+      if (lampTimer <= 0) {
+        lampTimer = 20;
+        const nearest = [...lampHeads].sort((a, b) => a.distanceToSquared(near) - b.distanceToSquared(near));
+        lampLights.forEach((l, i) => l.position.copy(nearest[i]!));
+      }
+      for (const l of lampLights) l.intensity = amount * 16;
+    },
     update(camera) {
       // Walking a metre or two changes nothing visible; re-sort only after moving a bit.
       if (camera.position.distanceToSquared(lastCamera) > 2.25) sortAll(camera.position);

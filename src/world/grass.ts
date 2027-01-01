@@ -95,8 +95,9 @@ export function createGrass(masks: GroundMasks, sunDirection: THREE.Vector3, sun
     uTime: { value: 0 },
     uRadius: { value: Math.max(1, settings.grassRadius) },
     uCamera: { value: new THREE.Vector2() },
-    uSunDir: { value: sunDirection.clone().normalize() },
-    uSunColor: { value: sunColor.clone() },
+    // Shared with the sky: they change with the time of day.
+    uSunDir: { value: sunDirection },
+    uSunColor: { value: sunColor },
     uLawn: { value: new THREE.Vector4(LAWN.x, LAWN.z, LAWN.rx, LAWN.rz) },
   };
 

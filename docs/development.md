@@ -65,6 +65,7 @@ relative to the garment's average. To check a mask, overlay it on the body textu
 ## Looking at the garden
 
 - `?preset=low|medium|high|ultra` picks a graphics preset for the visit; `1`–`4` switch it live.
+- `?hour=<0–24>` and `?weather=clear|cloudy|rain|fog` set the time of day and the weather.
 - `?avatar=<id>` plays that character; `?free` flies a free camera instead (the default with `?shot`
   unless `?player` is given); `?view=front&distance=1` puts the camera in front of the character,
   `?speed=1.2` plays walking on the spot, `?eyes-closed` and `?look-camera` test the face.
@@ -95,3 +96,9 @@ relative to the garment's average. To check a mask, overlay it on the body textu
 - Rocketbox eyelid bones have no useful axis: a blink moves each upper lid along the line to the
   lower one, measured in the current pose (`createFace` in `src/avatar/avatar.ts`).
 - The shots script's `--extra=` value contains `=` signs; arguments are split at the first `=` only.
+- Poly Haven aligns every HDRI so its sun sits at the same azimuth: the photos carry no compass
+  direction. `src/world/sky.ts` turns each photo so its sun is where the light comes from at that hour
+  (the `az` column of `DAY`), and takes only the sun's height from the photo.
+- The haze chunk (`src/render/atmosphere.ts`) reads the sun from `directionalLights[0]`, so it follows
+  the time of day without extra uniforms: keep the sun the first directional light in the scene.
+- Night photos are long exposures and look like dusk; `tint` in `DAY` grades them blue and dark.

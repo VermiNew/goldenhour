@@ -99,4 +99,4 @@ mocniejszych kartach, Niskie na grafice zintegrowanej.
 3. Zakątki: huśtawka, altanka, pomost, koc, mostek ze strumykiem, furtka i żywopłoty.
 4. Życie: ptaki, motyle, świetliki, kaczki.
 5. Dźwięk.
-6. Wieczór.
+6. ✅ Pory dnia i pogoda (Qwantani: świt → noc, pochmurno, deszcz, mgła; panel `T`).

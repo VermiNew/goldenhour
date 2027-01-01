@@ -115,6 +115,59 @@ function packSky(data, width, height, exposure) {
   return out;
 }
 
+/*
+  What the game needs to know about a sky without reading it first: where its sun
+  (or moon) is, how much light comes from it, the horizon colour, and the
+  exposure its background was packed with. Written to public/assets/sky/skies.json.
+*/
+const skyInfo = existsSync(join(outDir, 'sky', 'skies.json')) ? JSON.parse(readFileSync(join(outDir, 'sky', 'skies.json'), 'utf8')) : {};
+
+function analyseSky(data, width, height) {
+  const lum = k => 0.2126 * data[k] + 0.7152 * data[k + 1] + 0.0722 * data[k + 2];
+  let max = 0;
+  const upper = [];
+  for (let y = 0; y < height / 2; y++) {
+    for (let x = 0; x < width; x++) {
+      const l = lum((y * width + x) * 4);
+      upper.push(l);
+      if (l > max) max = l;
+    }
+  }
+  upper.sort((a, b) => a - b);
+  const median = upper[Math.floor(upper.length / 2)];
+  // The sun (or moon): everything within 50% of the brightest pixel, as a light direction and energy.
+  let sx = 0, sy = 0, sz = 0, count = 0;
+  const energy = [0, 0, 0];
+  for (let y = 0; y < height / 2; y++) {
+    const theta = ((y + 0.5) / height) * Math.PI; // 0 at the top
+    const solid = ((2 * Math.PI) / width) * (Math.PI / height) * Math.sin(theta);
+    for (let x = 0; x < width; x++) {
+      const k = (y * width + x) * 4;
+      if (lum(k) < max * 0.5) continue;
+      const phi = ((x + 0.5) / width - 0.5) * Math.PI * 2;
+      const elevation = Math.PI / 2 - theta;
+      sx += Math.cos(phi) * Math.cos(elevation);
+      sz += Math.sin(phi) * Math.cos(elevation);
+      sy += Math.sin(elevation);
+      count++;
+      for (let c = 0; c < 3; c++) energy[c] += data[k + c] * solid * Math.max(0, Math.sin(elevation));
+    }
+  }
+  const horizon = [0, 0, 0];
+  const row = Math.floor(height * 0.53); // just above the horizon (row 0 = top)
+  for (let x = 0; x < width; x++) for (let c = 0; c < 3; c++) horizon[c] += data[(row * width + x) * 4 + c] / width;
+  const len = Math.hypot(sx, sy, sz) || 1;
+  const r = v => Math.round(v * 1e5) / 1e5;
+  return {
+    sunAzimuth: r(Math.atan2(sz, sx)),
+    sunElevation: r(Math.asin(sy / len)),
+    sunPeak: r(max),
+    sunLight: energy.map(r),
+    horizon: horizon.map(r),
+    skyMedian: r(median),
+  };
+}
+
 async function buildHdri(entry) {
   const { id } = entry;
   const info = await getJson(`${API}/info/${id}`);
@@ -126,14 +179,22 @@ async function buildHdri(entry) {
   const envBuf = await download(envFile, join(cacheDir, 'hdris', id, `${entry.env}.hdr`));
   mkdirSync(dirname(envOut), { recursive: true });
   writeFileSync(envOut, envBuf);
+  const envLoader = new HDRLoader();
+  envLoader.setDataType(FloatType);
+  const env = envLoader.parse(envBuf.buffer.slice(envBuf.byteOffset, envBuf.byteOffset + envBuf.byteLength));
+  const analysis = analyseSky(env.data, env.width, env.height);
+  // Pack so the typical sky sits in the middle of the 8-bit range, night or day.
+  const exposure = entry.exposure ?? Math.round((0.8 / Math.max(analysis.skyMedian, 1e-5)) * 1e4) / 1e4;
+  const packedBefore = skyInfo[id]?.exposure;
+  skyInfo[id] = { ...analysis, exposure };
 
-  if (force || !existsSync(skyOut)) {
+  if (force || !existsSync(skyOut) || packedBefore !== exposure) {
     const skyFile = files.hdri[entry.sky].hdr;
     const skyBuf = await download(skyFile, join(cacheDir, 'hdris', id, `${entry.sky}.hdr`));
     const loader = new HDRLoader();
     loader.setDataType(FloatType);
     const hdr = loader.parse(skyBuf.buffer.slice(skyBuf.byteOffset, skyBuf.byteOffset + skyBuf.byteLength));
-    const packed = packSky(hdr.data, hdr.width, hdr.height, entry.exposure ?? 1);
+    const packed = packSky(hdr.data, hdr.width, hdr.height, exposure);
     await sharp(packed, { raw: { width: hdr.width, height: hdr.height, channels: 3 } })
       .resize(entry.skyWidth, entry.skyWidth / 2, { kernel: 'lanczos3' })
       .jpeg({ quality: 90, chromaSubsampling: '4:4:4', mozjpeg: true })
@@ -262,6 +323,7 @@ function writeRegister() {
 // ---------------------------------------------------------------- Main
 
 for (const entry of manifest.hdris) if (wanted(entry.id)) await buildHdri(entry);
+writeFileSync(join(outDir, 'sky', 'skies.json'), `${JSON.stringify(Object.fromEntries(Object.entries(skyInfo).sort()), null, 2)}\n`);
 for (const entry of manifest.textures) if (wanted(entry.id)) await buildTexture(entry);
 for (const entry of manifest.models) if (wanted(entry.id)) await buildModel(entry);
 

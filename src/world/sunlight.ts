@@ -9,6 +9,8 @@ import type { GraphicsSettings } from '../settings/graphics.ts';
 export interface Sunlight {
   light: THREE.DirectionalLight;
   apply(settings: GraphicsSettings): void;
+  /** Where the light comes from (the sun by day, the moon at night); unit vector towards it. */
+  setDirection(direction: THREE.Vector3): void;
   update(camera: THREE.Camera): void;
 }
 
@@ -32,6 +34,11 @@ export function createSunlight(scene: THREE.Scene, direction: THREE.Vector3, set
   // A basis that looks along the sun, used to snap the shadow square to texels.
   const lightBasis = new THREE.Matrix4().lookAt(new THREE.Vector3(), dir.clone().negate(), new THREE.Vector3(0, 1, 0));
   const lightBasisInv = lightBasis.clone().invert();
+  const setDirection = (d: THREE.Vector3) => {
+    dir.copy(d).normalize();
+    lightBasis.lookAt(new THREE.Vector3(), dir.clone().negate(), new THREE.Vector3(0, 1, 0));
+    lightBasisInv.copy(lightBasis).invert();
+  };
   const local = new THREE.Vector3();
 
   const apply = (s: GraphicsSettings) => {
@@ -62,6 +69,7 @@ export function createSunlight(scene: THREE.Scene, direction: THREE.Vector3, set
   return {
     light,
     apply,
+    setDirection,
     update(camera) {
       // Centre the square a little ahead of where the visitor looks.
       camera.getWorldDirection(forward);

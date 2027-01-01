@@ -34,6 +34,8 @@ export interface GraphicsSettings {
   dust: number;
   /** How far from the camera models keep their full detail, relative to the default. */
   detailDistance: number;
+  /** Raindrops around the visitor when it rains. */
+  rainDrops: number;
   /** Trees in the forest ring around the garden. */
   forestTrees: number;
   /** Texture resolution for the ground. */
@@ -53,6 +55,7 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov'
     grassBlades: 0,
     grassRadius: 0,
     viewDistance: 260,
+    rainDrops: 1500,
     detailDistance: 0.6,
     reflections: 0,
     lightShafts: false,
@@ -71,6 +74,7 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov'
     grassBlades: 30_000,
     grassRadius: 14,
     viewDistance: 340,
+    rainDrops: 3000,
     detailDistance: 0.8,
     reflections: 0,
     lightShafts: false,
@@ -89,6 +93,7 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov'
     grassBlades: 70_000,
     grassRadius: 20,
     viewDistance: 420,
+    rainDrops: 6000,
     detailDistance: 1,
     reflections: 0.5,
     lightShafts: true,
@@ -107,6 +112,7 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov'
     grassBlades: 130_000,
     grassRadius: 27,
     viewDistance: 480,
+    rainDrops: 9000,
     detailDistance: 1.5,
     reflections: 0.75,
     lightShafts: true,

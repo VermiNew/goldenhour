@@ -197,8 +197,9 @@ export function createTrees(
   sunColor: THREE.Color,
   forestCount: number,
 ): Trees {
-  leafUniforms.uSunDir.value.copy(sunDirection);
-  leafUniforms.uSunColor.value.copy(sunColor);
+  // Shared with the sky: they change with the time of day.
+  leafUniforms.uSunDir.value = sunDirection;
+  leafUniforms.uSunColor.value = sunColor;
 
   // A few variants per kind is plenty: each spot also gets its own size, turn and lean.
   const cache = new Map<string, Variant[]>();

@@ -220,6 +220,8 @@ const GROUND_LAYERS = ['leafy_grass', 'gravel_floor', 'grey_stone_path', 'brown_
 
 export interface TerrainUniforms {
   grassRadius: { value: number };
+  /** 0 dry … 1 soaked by rain: darker soil and gravel, glossy stones. */
+  wetness: { value: number };
 }
 
 export interface Terrain {
@@ -250,6 +252,7 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
     uGrassFar: { value: GRASS_FAR_COLOR },
     uWaterLevel: { value: POND.level },
     grassRadius: { value: settings.grassRadius },
+    wetness: { value: 0 },
   };
 
   material.onBeforeCompile = shader => {
@@ -262,6 +265,7 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
       uGrassFar: uniforms.uGrassFar,
       uWaterLevel: uniforms.uWaterLevel,
       uGrassRadius: uniforms.grassRadius,
+      uWetness: uniforms.wetness,
       uPond: { value: new THREE.Vector4(POND.x, POND.z, 0, POND.rotation) },
       uPondSize: { value: new THREE.Vector2(POND.rx, POND.rz) },
     });
@@ -298,6 +302,7 @@ uniform sampler2DArray uNormalArr;
 uniform sampler2DArray uArmArr;
 uniform vec3 uGrassFar;
 uniform float uWaterLevel;
+uniform float uWetness;
 uniform float uGrassRadius;
 uniform vec4 uPond;
 uniform vec2 uPondSize;
@@ -380,6 +385,11 @@ float nearPond = 1.0 - smoothstep(1.2, 1.5, length(pondLocal / uPondSize));
 float wet = smoothstep(uWaterLevel + 0.35, uWaterLevel - 0.02, vGroundPos.y) * nearPond;
 groundAlbedo *= mix(1.0, 0.5, wet);
 groundArm.g = mix(groundArm.g, 0.3, wet);
+
+// Rain: bare soil, gravel and stone darken and turn glossy; grass much less so.
+float rainWet = uWetness * (1.0 - cover * 0.75);
+groundAlbedo *= mix(1.0, 0.58, rainWet);
+groundArm.g = mix(groundArm.g, 0.22 + groundArm.g * 0.2, rainWet);
 
 groundAlbedo *= 0.88 + 0.24 * macro;
 float groundAO = mix(1.0, groundArm.r, 0.85);

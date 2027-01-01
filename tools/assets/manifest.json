@@ -7,7 +7,112 @@
       "sky": "4k",
       "skyWidth": 4096,
       "exposure": 0.85,
-      "use": "Golden hour sky and image-based lighting"
+      "use": "Golden hour (18:30), sky and image-based lighting"
+    },
+    {
+      "id": "qwantani_dawn_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Dawn (05:00)"
+    },
+    {
+      "id": "qwantani_sunrise_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Sunrise (06:00)"
+    },
+    {
+      "id": "qwantani_morning_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Morning (07:30)"
+    },
+    {
+      "id": "qwantani_mid_morning_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Mid-morning (09:30)"
+    },
+    {
+      "id": "qwantani_noon_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Noon (12:30)"
+    },
+    {
+      "id": "qwantani_afternoon_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Afternoon (15:00)"
+    },
+    {
+      "id": "qwantani_late_afternoon_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Late afternoon (17:00)"
+    },
+    {
+      "id": "qwantani_sunset_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Sunset (19:45)"
+    },
+    {
+      "id": "qwantani_dusk_1_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Dusk (20:30)"
+    },
+    {
+      "id": "qwantani_dusk_2_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Late dusk (21:15)"
+    },
+    {
+      "id": "qwantani_moonrise_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Moonrise (22:15)"
+    },
+    {
+      "id": "qwantani_night_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Night (00:00)"
+    },
+    {
+      "id": "qwantani_moon_noon_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Moon high (02:30)"
+    },
+    {
+      "id": "kloofendal_overcast_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Overcast and rain"
+    },
+    {
+      "id": "kloofendal_misty_morning_puresky",
+      "env": "1k",
+      "sky": "4k",
+      "skyWidth": 4096,
+      "use": "Sky: Fog"
     }
   ],
   "textures": [

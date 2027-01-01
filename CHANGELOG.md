@@ -43,6 +43,15 @@ All notable changes to Goldenhour are written here. The format follows
 - Sitting on benches: `E` near a bench walks to the seat, turns and sits down with the motion-captured
   movement (the recording carries the hips back onto the seat); `E` or a walking key stands up. `Q` waves
   with the upper body, also while walking or sitting.
+- Times of day: 14 photographed skies (Poly Haven's Qwantani day series, CC0, plus the golden hour
+  sky) crossfade through the day; the sun rises in the east-north-east, stands high in the south at
+  lunchtime and sets behind the hill, the moon lights the night. Haze, light shafts, backlit grass and
+  leaves follow the light. Lamps come on at dusk and light the paths around you.
+- Weather: Pogodnie, Pochmurno, Deszcz and Mgła lay an overcast or misty sky over the time of day,
+  dim and soften the sun and thicken the haze. Rain falls around you, darkens and glosses the paths,
+  and rings spread on the pond.
+- "Pora dnia i pogoda" panel (`T`): an hour slider, seven moments of the day, the weather, and
+  "Czas płynie" (an hour of the garden in two minutes). Choices glide in over a few seconds.
 - Faces come alive: blinking (sometimes twice), small eye movements, head and eyes turning towards
   someone to look at.
 
