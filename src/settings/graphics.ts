@@ -18,7 +18,10 @@ export interface GraphicsSettings {
   shadowMapSize: 0 | 1024 | 2048 | 4096;
   /** Width of the area around the visitor that gets sun shadows, metres. */
   shadowArea: number;
-  ambientOcclusion: 'off' | 'low' | 'high';
+  /** low: half resolution, fast; high: half resolution, finer; full: full resolution. */
+  ambientOcclusion: 'off' | 'low' | 'high' | 'full';
+  /** Lowers the resolution a little, only while the computer cannot keep 60 frames per second. */
+  autoResolution: boolean;
   antialiasing: 'off' | 'smaa';
   /** Glow strength 0..1. Kept low by default: strong glow washes out faces and the sky. */
   bloom: number;
@@ -57,6 +60,7 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base
     grassBlades: 0,
     grassRadius: 0,
     viewDistance: 260,
+    autoResolution: true,
     rainDrops: 1500,
     detailDistance: 0.6,
     reflections: 0,
@@ -76,6 +80,7 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base
     grassBlades: 30_000,
     grassRadius: 14,
     viewDistance: 340,
+    autoResolution: true,
     rainDrops: 3000,
     detailDistance: 0.8,
     reflections: 0,
@@ -95,6 +100,7 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base
     grassBlades: 70_000,
     grassRadius: 20,
     viewDistance: 420,
+    autoResolution: true,
     rainDrops: 6000,
     detailDistance: 1,
     reflections: 0.5,
@@ -109,11 +115,12 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base
     maxPixelRatio: 1.5,
     shadowMapSize: 4096,
     shadowArea: 100,
-    ambientOcclusion: 'high',
+    ambientOcclusion: 'full',
     antialiasing: 'smaa',
     grassBlades: 130_000,
     grassRadius: 27,
     viewDistance: 480,
+    autoResolution: true,
     rainDrops: 9000,
     detailDistance: 1.5,
     reflections: 0.75,

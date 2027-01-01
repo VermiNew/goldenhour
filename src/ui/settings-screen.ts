@@ -135,6 +135,14 @@ export function createSettingsScreen(options: SettingsOptions): SettingsScreen {
       } as ChipsRow<unknown>,
       { kind: 'slider', label: 'Rozdzielczość obrazu', min: 0.5, max: 1, step: 0.05, format: pct, get: () => g().renderScale, set: v => setG('renderScale', v), def: () => defG('renderScale') },
       {
+        kind: 'switch',
+        label: 'Automatyczna rozdzielczość',
+        hint: 'Obniża ją trochę tylko wtedy, gdy brakuje klatek',
+        get: () => g().autoResolution,
+        set: v => setG('autoResolution', v),
+        def: () => defG('autoResolution'),
+      },
+      {
         kind: 'chips',
         label: 'Cienie',
         options: [[0, 'Wyłączone'], [1024, 'Niskie'], [2048, 'Średnie'], [4096, 'Wysokie']],
@@ -147,7 +155,7 @@ export function createSettingsScreen(options: SettingsOptions): SettingsScreen {
         kind: 'chips',
         label: 'Cienie w zakamarkach',
         hint: 'Okluzja otoczenia',
-        options: [['off', 'Wyłączone'], ['low', 'Niskie'], ['high', 'Wysokie']],
+        options: [['off', 'Wyłączone'], ['low', 'Niskie'], ['high', 'Wysokie'], ['full', 'Najwyższe']],
         get: () => g().ambientOcclusion,
         set: v => setG('ambientOcclusion', v as GraphicsSettings['ambientOcclusion']),
         def: () => defG('ambientOcclusion'),

@@ -65,6 +65,13 @@ All notable changes to Goldenhour are written here. The format follows
 
 ### Changed
 
+- Faster on a GTX 1050 Ti without changing the look: ambient occlusion at half resolution below Ultra
+  (new "Najwyższe" keeps it full), the lamps' lights only exist at night (both shader versions are
+  compiled at load, so dusk does not stutter), the pond's reflection is drawn only when the pond is on
+  screen, sun shadows are redrawn every other frame below Ultra, fewer light shaft samples.
+- "Automatyczna rozdzielczość" (on by default): when the last two seconds ran under 55 frames per second
+  the picture is drawn a little smaller, down to 70% of the chosen resolution, and it goes back up after a
+  while at a steady 60.
 - The third-person camera follows the character up the hill (it used to aim at the ground's zero
   level) and moves in front of tree trunks instead of through them.
 - Lamps are real 3.9 m cast-iron lampposts (Poly Haven `street_lamp_01`); the old model was a wall lamp

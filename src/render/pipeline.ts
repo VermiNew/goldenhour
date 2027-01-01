@@ -27,6 +27,8 @@ export interface Pipeline {
   renderer: THREE.WebGLRenderer;
   composer: EffectComposer;
   apply(settings: GraphicsSettings): void;
+  /** Automatic resolution: draws at this fraction of the chosen resolution (1 = as chosen). */
+  setDynamicScale(factor: number): void;
   resize(): void;
   render(delta: number): void;
 }
@@ -57,6 +59,8 @@ export function createPipeline(
 ): Pipeline {
   let composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
   let current = settings;
+  /** Automatic resolution (see main.ts): a factor under renderScale, 1 when the computer keeps up. */
+  let dynamicScale = 1;
 
   const build = (s: GraphicsSettings) => {
     composer.dispose();
@@ -71,7 +75,9 @@ export function createPipeline(
       ao.configuration.distanceFalloff = 0.8;
       ao.configuration.intensity = 2.2;
       ao.configuration.color = new THREE.Color(0.08, 0.06, 0.04);
-      ao.configuration.halfRes = s.ambientOcclusion === 'low';
+      // Half resolution for all but the top setting: after N8AO's upsampling it looks the same and
+      // costs a quarter of the work, the biggest single saving on a GTX 1050 Ti.
+      ao.configuration.halfRes = s.ambientOcclusion !== 'full';
       ao.setQualityMode(s.ambientOcclusion === 'low' ? 'Performance' : 'Medium');
       composer.addPass(ao);
     }
@@ -88,7 +94,7 @@ export function createPipeline(
           decay: 0.93,
           weight: 0.32,
           exposure: 0.42,
-          samples: 48,
+          samples: 36,
           clampMax: 1,
         }),
       );
@@ -109,12 +115,18 @@ export function createPipeline(
     const canvas = renderer.domElement;
     const width = canvas.clientWidth || window.innerWidth;
     const height = canvas.clientHeight || window.innerHeight;
-    const ratio = Math.min(window.devicePixelRatio || 1, current.maxPixelRatio) * current.renderScale;
+    const ratio = Math.min(window.devicePixelRatio || 1, current.maxPixelRatio) * current.renderScale * dynamicScale;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     composer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+  };
+
+  const setDynamicScale = (f: number) => {
+    if (Math.abs(f - dynamicScale) < 1e-3) return;
+    dynamicScale = f;
+    resize();
   };
 
   const apply = (s: GraphicsSettings) => {
@@ -127,6 +139,7 @@ export function createPipeline(
   apply(settings);
 
   return {
+    setDynamicScale,
     renderer,
     get composer() {
       return composer;

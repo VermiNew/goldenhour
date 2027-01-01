@@ -28,6 +28,8 @@ export interface Props {
     nearest to `near` light the ground around them with real lights.
   */
   setNight(amount: number, near: THREE.Vector3): void;
+  /** Switches the lamp lights on or off without easing (to compile both versions of the shaders at load). */
+  forceLamps(on: boolean): void;
 }
 
 /** Lamps with a real light at once: the nearest ones; the others only glow. */
@@ -210,6 +212,9 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
   return {
     group,
     small: smallProps,
+    forceLamps(on) {
+      for (const l of lampLights) l.visible = on;
+    },
     setNight(amount, near) {
       for (const m of glass) m.emissiveIntensity = 0.12 + amount * 7;
       lampTimer -= 1;
@@ -218,7 +223,12 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
         const nearest = [...lampHeads].sort((a, b) => a.distanceToSquared(near) - b.distanceToSquared(near));
         lampLights.forEach((l, i) => l.position.copy(nearest[i]!));
       }
-      for (const l of lampLights) l.intensity = amount * 16;
+      // By day the lights are off and out of the scene's light count: every lit pixel would
+      // otherwise pay for three lamps that give nothing (both shader versions are compiled at load).
+      for (const l of lampLights) {
+        l.intensity = amount * 16;
+        l.visible = amount > 0.02;
+      }
     },
     update(camera) {
       // Walking a metre or two changes nothing visible; re-sort only after moving a bit.

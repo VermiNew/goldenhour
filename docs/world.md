@@ -89,8 +89,10 @@ mocniejszych kartach, Niskie na grafice zintegrowanej.
 | Trójkąty na klatkę (z cieniami i odbiciem) | do ok. 4,5 mln | drzewa w 3 poziomach szczegółów, modele w wersji bliskiej i dalekiej, daleki las jako obrazki (2 trójkąty na drzewo); dziś ok. 4,0–4,3 mln |
 | Wywołania rysowania | do ok. 400 | wszystko, co się powtarza, jest instancjonowane |
 | VRAM | do 3,5 GB (twardy limit 4 GB) | tekstury 2K na Ultra, 1K na Wysokich |
-| Cienie | jedna mapa 4096 przy graczu | dalej tylko okluzja otoczenia i mgiełka |
-| Odbicia w stawie | osobny render sceny w 1/2 rozdzielczości, bez trawy | tylko Wysokie i Ultra; niżej odbija się samo niebo |
+| Cienie | jedna mapa 4096 przy graczu, odświeżana co drugą klatkę (Ultra: co klatkę) | dalej tylko okluzja otoczenia i mgiełka |
+| Okluzja otoczenia | połowa rozdzielczości (Ultra: pełna) | po wygładzeniu N8AO nie widać różnicy |
+| Rozdzielczość | automatyczna: do 70% wybranej, tylko gdy brakuje klatek | wraca, gdy jest stałe 60 |
+| Odbicia w stawie | osobny render sceny w 1/2 rozdzielczości, bez trawy, tylko gdy staw jest na ekranie | tylko Wysokie i Ultra; niżej odbija się samo niebo |
 
 ## Kolejność prac
 

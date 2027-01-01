@@ -36,6 +36,9 @@ export function createWater(masks: GroundMasks): Water {
   reflector.updateMatrixWorld();
   const reflectorUniforms = (reflector.material as THREE.ShaderMaterial).uniforms;
   let reflectionScale = 0;
+  const frustum = new THREE.Frustum();
+  const projScreen = new THREE.Matrix4();
+  const pondSphere = new THREE.Sphere(new THREE.Vector3(POND.x, POND.level, POND.z), Math.max(POND.rx, POND.rz) + 2);
 
   const uniforms = {
     uHeight: { value: masks.height },
@@ -85,6 +88,11 @@ export function createWater(masks: GroundMasks): Water {
     },
     renderReflection(renderer, scene, camera, hidden) {
       if (reflectionScale <= 0) return;
+      // Only when the pond is on screen and near enough to see a reflection in it.
+      if (camera.position.distanceTo(mesh.position) > 110) return;
+      projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projScreen);
+      if (!frustum.intersectsSphere(pondSphere)) return;
       const was = hidden.map(o => o.visible);
       hidden.forEach(o => (o.visible = false));
       mesh.visible = false;

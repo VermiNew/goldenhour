@@ -285,7 +285,12 @@ async function start(): Promise<void> {
   progress.setLabel('Przygotowuję grafikę');
   await nextFrame();
   updateWorld(0);
+  // Both versions of every shader: with the lamps' lights (night) and without (day).
+  props.forceLamps(true);
   await renderer.compileAsync(scene, camera);
+  props.forceLamps(false);
+  await renderer.compileAsync(scene, camera);
+  updateWorld(0);
   for (let i = 0; i < 3; i++) {
     pipeline.render(1 / 60);
     await nextFrame();
@@ -546,13 +551,62 @@ async function start(): Promise<void> {
     syncResolution();
   });
 
+  let frameCount = 0;
+  /*
+    Automatic resolution: when the last two seconds ran under 55 frames per
+    second, draw at a slightly lower resolution (down to 70% of the chosen one);
+    when it has run at a steady 60 for a while, go back up a step. Steps are
+    small and slow, so the change is hard to notice, and it never goes above
+    what the player chose.
+  */
+  let dynScale = 1;
+  let windowTime = 0;
+  let windowFrames = 0;
+  let calmFor = 0;
+  let holdUntil = 0;
+  let clockTime = 0;
+  const autoResolution = (dt: number) => {
+    clockTime += dt;
+    // Not under automation (screenshots run in a slow software renderer and must keep their size).
+    if (!settings.autoResolution || navigator.webdriver) {
+      if (dynScale !== 1) pipeline.setDynamicScale((dynScale = 1));
+      return;
+    }
+    windowTime += dt;
+    windowFrames++;
+    if (windowTime < 2) return;
+    const fpsNow = windowFrames / windowTime;
+    windowTime = 0;
+    windowFrames = 0;
+    if (fpsNow < 55 && dynScale > 0.7) {
+      dynScale = Math.max(0.7, dynScale - 0.08);
+      pipeline.setDynamicScale(dynScale);
+      calmFor = 0;
+      holdUntil = clockTime + 10;
+    } else if (fpsNow >= 58.5) {
+      calmFor += 2;
+      if (calmFor >= 8 && dynScale < 1 && clockTime > holdUntil) {
+        dynScale = Math.min(1, dynScale + 0.05);
+        pipeline.setDynamicScale(dynScale);
+        calmFor = 0;
+        // Going up and straight back down again: stay put for longer next time.
+        holdUntil = clockTime + 30;
+      }
+    } else calmFor = 0;
+  };
+
   const frame = () => {
     clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
     if (frozenTime === null) time += dt;
     // Reset first, so the pond's reflection pass is counted too.
     renderer.info.reset();
+    // The sun's shadows change slowly: below Ultra they are redrawn every other frame.
+    frameCount++;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = settings.preset === 'ultra' || frameCount % 2 === 0;
     updateWorld(dt);
+    autoResolution(dt);
     pipeline.render(dt);
     fps.frame(dt);
     requestAnimationFrame(frame);
