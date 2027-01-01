@@ -356,7 +356,8 @@ export interface Seat {
 
 /**
   Places to sit: two on every bench (the two-seat bench from the kit, see
-  KIT_PARTS in props.ts: seat top 0.45 m, backrest at the back edge).
+  KIT_PARTS in props.ts: seat top 0.51 m, measured on the model's seat planks,
+  backrest at the back edge).
 */
 export function seats(): Seat[] {
   const list: Seat[] = [];
@@ -365,9 +366,10 @@ export function seats(): Seat[] {
     const c = Math.cos(p.yaw);
     const s = Math.sin(p.yaw);
     for (const lx of [-0.45, 0.45]) {
-      // Hips about 10 cm in front of the backrest (at -0.3), so the back can lean on it.
-      const lz = -0.2;
-      list.push({ x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, facing: p.yaw, height: 0.45, baseX: p.x, baseZ: p.z });
+      // Hips over the middle of the 0.62 m deep seat: the recorded sitting pose has short thighs
+      // (knees 0.36 m in front of the hips), so further back the shins went through the seat's front.
+      const lz = 0.0;
+      list.push({ x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, facing: p.yaw, height: 0.51 * p.scale, baseX: p.x, baseZ: p.z });
     }
   }
   return list;

@@ -33,9 +33,104 @@ const leafUniforms = {
   uSunColor: { value: new THREE.Color(1, 1, 1) },
 };
 
+/**
+  Switching a tree to a simpler version from one frame to the next shows as a jump. Instead, in a
+  band of a few metres, both versions are drawn and each pixel belongs to one of them: the old version
+  keeps a share of pixels that shrinks across the band while the new one takes the rest, in a fine
+  fixed pattern (dithering). Games call it a cross-fade between detail levels.
+
+  Every garden tree has its own copies of its materials (ownMaterials), so each can be at its own point
+  of a fade; the copies share textures and the compiled shader, so they cost almost nothing.
+*/
+interface FadeUniforms {
+  uLodT: { value: number };
+  /** 0 drawn whole, 1 fading out, 2 fading in. */
+  uLodDir: { value: number };
+}
+
+const LOD_DITHER = /* glsl */ `
+if (uLodDir > 0.5) {
+  // Interleaved gradient noise: a fixed, even pattern over the screen.
+  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (uLodDir < 1.5 ? n < uLodT : n >= uLodT) discard;
+}
+`;
+
+type ShaderExtra = (shader: THREE.WebGLProgramParametersWithUniforms) => void;
+
+/** Adds the cross-fade to a material (and `extra`, the material's own shader changes); returns its uniforms. */
+function fadeable(material: THREE.Material, extra?: ShaderExtra): FadeUniforms {
+  const fade: FadeUniforms = { uLodT: { value: 0 }, uLodDir: { value: 0 } };
+  material.userData.fade = fade;
+  material.userData.extra = extra;
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, fade);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uLodT;\nuniform float uLodDir;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${LOD_DITHER}`);
+    extra?.(shader);
+  };
+  return fade;
+}
+
+/** A tree's own copies of its materials, with their own fade (three.js does not copy onBeforeCompile). */
+function ownMaterials(mesh: THREE.Mesh): void {
+  const original = mesh.material as THREE.Material;
+  const copy = original.clone();
+  fadeable(copy, original.userData.extra as ShaderExtra | undefined);
+  copy.customProgramCacheKey = original.customProgramCacheKey;
+  mesh.material = copy;
+}
+
+function setFade(object: THREE.Object3D, t: number, dir: number): void {
+  for (const child of object.children) {
+    const fade = ((child as THREE.Mesh).material as THREE.Material | undefined)?.userData.fade as FadeUniforms | undefined;
+    if (!fade) continue;
+    fade.uLodT.value = t;
+    fade.uLodDir.value = dir;
+  }
+}
+
+/**
+  THREE.LOD with a cross-fade band before each switch: in the last `band` metres before the next level
+  both are drawn, the next one taking over pixel by pixel.
+*/
+class FadingLOD extends THREE.LOD {
+  private readonly here = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3();
+
+  override update(camera: THREE.Camera): void {
+    const levels = this.levels;
+    if (levels.length < 2) {
+      super.update(camera);
+      return;
+    }
+    this.eye.setFromMatrixPosition(camera.matrixWorld);
+    this.here.setFromMatrixPosition(this.matrixWorld);
+    const d = this.eye.distanceTo(this.here) / ((camera as THREE.PerspectiveCamera).zoom ?? 1);
+    let i = 0;
+    while (i < levels.length - 1 && d >= levels[i + 1]!.distance) i++;
+    for (const level of levels) level.object.visible = false;
+    const current = levels[i]!.object;
+    current.visible = true;
+    setFade(current, 0, 0);
+    const next = levels[i + 1];
+    if (next) {
+      const band = Math.max(2.5, next.distance * 0.15);
+      const t = (d - (next.distance - band)) / band;
+      if (t > 0) {
+        next.object.visible = true;
+        setFade(current, t, 1);
+        setFade(next.object, t, 2);
+      }
+    }
+    (this as unknown as { _currentLevel: number })._currentLevel = i;
+  }
+}
+
 function standardBranches(old: THREE.MeshPhongMaterial): THREE.MeshStandardMaterial {
   if (old.map) old.map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshStandardMaterial({
+  const material = new THREE.MeshStandardMaterial({
     name: 'bark',
     color: old.color.clone().multiplyScalar(0.92),
     map: old.map,
@@ -46,6 +141,9 @@ function standardBranches(old: THREE.MeshPhongMaterial): THREE.MeshStandardMater
     roughness: 1,
     metalness: 0,
   });
+  fadeable(material);
+  material.customProgramCacheKey = () => 'goldenhour-bark';
+  return material;
 }
 
 function standardLeaves(old: THREE.MeshPhongMaterial, tint: THREE.Color): THREE.MeshStandardMaterial {
@@ -59,7 +157,7 @@ function standardLeaves(old: THREE.MeshPhongMaterial, tint: THREE.Color): THREE.
     roughness: 0.78,
     metalness: 0,
   });
-  material.onBeforeCompile = shader => {
+  fadeable(material, shader => {
     Object.assign(shader.uniforms, leafUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nuniform float uTime;\nvarying vec3 vLeafWorld;`)
@@ -97,7 +195,7 @@ function standardLeaves(old: THREE.MeshPhongMaterial, tint: THREE.Color): THREE.
           totalEmissiveRadiance += uSunColor * diffuseColor.rgb * back * 0.9;
         }`,
       );
-  };
+  });
   material.customProgramCacheKey = () => 'goldenhour-leaves';
   return material;
 }
@@ -237,16 +335,20 @@ export function createTrees(
   const group = new THREE.Group();
   group.name = 'Trees';
   const r = rng(77);
-  const lods: { lod: THREE.LOD; base: number[] }[] = [];
+  const lods: { lod: FadingLOD; base: number[] }[] = [];
   for (const spot of spots) {
     const count = spot.preset.startsWith('Bush') ? 2 : 3;
     const levels = levelsOf(spot.preset, spot.seed % count);
     const scale = spot.height / levels[0]!.height;
-    const lod = new THREE.LOD();
+    const lod = new FadingLOD();
     lod.name = `Tree ${spot.preset}`;
     levels.forEach((level, i) => {
       const tree = level.source.clone(false);
-      for (const child of level.source.children) tree.add(child.clone());
+      for (const child of level.source.children) {
+        const mesh = child.clone() as THREE.Mesh;
+        ownMaterials(mesh);
+        tree.add(mesh);
+      }
       // Far levels cast no shadow: they are outside the sun's shadow area anyway.
       if (i === 2) tree.traverse(o => (o.castShadow = false));
       lod.addLevel(tree, i === 0 ? 0 : LOD_DISTANCES[i - 1]! * Math.max(1, spot.height / 14));

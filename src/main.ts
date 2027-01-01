@@ -58,6 +58,23 @@ const loading = showLoading(progress);
 /** Lets the loading screen paint before a long synchronous step. */
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
+/**
+  Radius (m, at scale 1) of the circle a model blocks. The mossy rock set by the pond is a cluster of
+  stones about 8 m across at scale 1 (0.3–0.5 there): its circle covers the stones, not the gaps.
+*/
+const SOLID: Record<string, number> = {
+  street_lamp_01: 0.18,
+  boulder_01: 1.1,
+  tree_stump_01: 0.45,
+  stone_fire_pit: 0.45,
+  concrete_cat_statue: 0.45,
+  planter_box_01: 0.45,
+  potted_plant_01: 0.45,
+  rock_moss_set_01: 2.6,
+  wooden_picnic_table: 1.0,
+  outdoor_table_chair_set_01: 0.6,
+};
+
 /** Fixed viewpoints: x, z, yaw, pitch. */
 const SHOTS: [number, number, number, number][] = [
   [SPAWN.x, SPAWN.z, SPAWN.yaw, -0.04],
@@ -172,9 +189,10 @@ async function start(): Promise<void> {
   scene.add(avatar.root);
   const colliders: Collider[] = [
     ...spots.map(t => ({ x: t.x, z: t.z, r: t.preset.startsWith('Bush') ? 0.7 : 0.22 + t.height * 0.018 })),
+    // Things you cannot walk through, as circles (SOLID).
     ...placements()
-      .filter(p => ['street_lamp_01', 'boulder_01', 'tree_stump_01', 'stone_fire_pit', 'concrete_cat_statue', 'planter_box_01', 'potted_plant_01'].includes(p.model))
-      .map(p => ({ x: p.x, z: p.z, r: p.model === 'street_lamp_01' ? 0.18 : p.model === 'boulder_01' ? 1.1 * p.scale : 0.45 * p.scale })),
+      .filter(p => p.model in SOLID)
+      .map(p => ({ x: p.x, z: p.z, r: SOLID[p.model]! * p.scale })),
   ];
   const prompt = document.createElement('div');
   prompt.className = 'prompt';
@@ -957,7 +975,7 @@ async function start(): Promise<void> {
   };
   requestAnimationFrame(frame);
 
-  (window as unknown as { goldenhour: unknown }).goldenhour = { ready: true, renderer, scene, camera, player, get avatar() { return avatar; } };
+  (window as unknown as { goldenhour: unknown }).goldenhour = { ready: true, renderer, scene, camera, player, Box3: THREE.Box3, Vector3: THREE.Vector3, get avatar() { return avatar; } };
 }
 
 function readClothes(): Record<string, ClothesColours> {

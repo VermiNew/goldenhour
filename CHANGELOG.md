@@ -137,6 +137,13 @@ All notable changes to Goldenhour are written here. The format follows
 
 ### Fixed
 
+- Sitting on a bench put the legs through the seat: the seat was taken as 0.45 m high (the model's planks
+  are at 0.51 m) and the hips sat so far back that the shins went down through the seat's front. Now the
+  hips sit over the middle of the seat at the right height, with the knees past its front edge.
+- Trees no longer visibly switch to their simpler versions: over a band of a few metres both versions are
+  drawn, the new one taking over pixel by pixel (a dithered cross-fade, as games do).
+- The mossy rocks round the pond and the tables are solid: characters walk round them instead of through.
+
 - Tree shadows disappeared while the pond was on screen: its reflection drew the sun's shadow map with
   its own simpler, shadowless trees. The reflection no longer touches the shadow map, so shadows are the
   same wherever you look (at golden hour the trees' long shadows now reach across the meadow).
