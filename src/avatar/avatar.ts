@@ -30,6 +30,16 @@ export interface CatalogEntry {
   label: string;
   model: string;
   picture: string;
+  /** Mask of the clothes on the body texture: red = top, green = bottom. */
+  clothes: string;
+  /** Average linear brightness of the top and bottom clothes (0 where none were found). */
+  clothesBrightness: { top: number; bottom: number };
+}
+
+/** Clothing colours as CSS hex strings; null keeps the character's own colour. */
+export interface ClothesColours {
+  top: string | null;
+  bottom: string | null;
 }
 
 export interface Catalog {
@@ -46,6 +56,7 @@ export async function loadCatalog(): Promise<Catalog> {
   return (await res.json()) as Catalog;
 }
 
+const textureLoader = new THREE.TextureLoader();
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 const gltfCache = new Map<string, Promise<GLTF>>();
@@ -77,6 +88,9 @@ export interface Avatar {
   lookAt(target: THREE.Vector3 | null): void;
   /** Keeps the eyes closed (tests); normally the character blinks by itself. */
   holdEyesClosed(closed: boolean): void;
+  /** Recolours the clothes; folds, seams and patterns stay. */
+  setClothes(colours: ClothesColours): void;
+  readonly clothes: ClothesColours;
   update(dt: number): void;
   dispose(): void;
 }
@@ -86,6 +100,23 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
   const info = catalog.clips[entry.sex];
 
   const body = cloneSkinned(model.scene) as THREE.Group;
+  const clothesUniforms = {
+    uClothes: { value: null as THREE.Texture | null },
+    uTop: { value: new THREE.Color() },
+    uBottom: { value: new THREE.Color() },
+    uTopOn: { value: 0 },
+    uBottomOn: { value: 0 },
+    uTopLum: { value: Math.max(0.02, entry.clothesBrightness?.top ?? 0.2) },
+    uBottomLum: { value: Math.max(0.02, entry.clothesBrightness?.bottom ?? 0.2) },
+  };
+  textureLoader.loadAsync(`${BASE}${entry.clothes}`).then(
+    t => {
+      t.flipY = false;
+      t.colorSpace = THREE.NoColorSpace;
+      clothesUniforms.uClothes.value = t;
+    },
+    () => undefined,
+  );
   body.traverse(o => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isMesh) return;
@@ -100,6 +131,7 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
       material.side = THREE.DoubleSide;
     }
     material.envMapIntensity = 0.85;
+    if (/_body$/.test(material.name)) recolourable(material, clothesUniforms);
     mesh.material = material;
   });
 
@@ -176,6 +208,7 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
   const eyeHeight = head.getWorldPosition(new THREE.Vector3()).y + 0.08;
 
   const face = createFace(body, bone, root);
+  let clothes: ClothesColours = { top: null, bottom: null };
 
   let speed = 0;
   let smoothedSpeed = 0;
@@ -200,6 +233,18 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
     },
     holdEyesClosed(closed) {
       face.holdClosed = closed;
+    },
+    setClothes(colours) {
+      clothes = { ...colours };
+      const apply = (hex: string | null, color: { value: THREE.Color }, on: { value: number }) => {
+        on.value = hex ? 1 : 0;
+        if (hex) color.value.set(hex);
+      };
+      apply(clothes.top, clothesUniforms.uTop, clothesUniforms.uTopOn);
+      apply(clothes.bottom, clothesUniforms.uBottom, clothesUniforms.uBottomOn);
+    },
+    get clothes() {
+      return { ...clothes };
     },
     update(dt) {
       smoothedSpeed += (speed - smoothedSpeed) * (1 - Math.exp(-dt * 10));
@@ -236,6 +281,43 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
       });
     },
   };
+}
+
+/*
+  Recolouring: where the mask says "top" or "bottom", the texture's colour is
+  replaced by the chosen one, scaled by how much brighter or darker that texel
+  is than the garment's average. Folds, seams, stitching and stripes keep their
+  light and shade; only the colour changes.
+*/
+function recolourable(material: THREE.MeshStandardMaterial, uniforms: Record<string, { value: unknown }>): void {
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uClothes;
+        uniform vec3 uTop;
+        uniform vec3 uBottom;
+        uniform float uTopOn;
+        uniform float uBottomOn;
+        uniform float uTopLum;
+        uniform float uBottomLum;`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        if (uTopOn + uBottomOn > 0.0) {
+          vec3 clothMask = texture2D(uClothes, vMapUv).rgb;
+          float texLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          vec3 topColour = uTop * clamp(texLum / uTopLum, 0.0, 2.2);
+          vec3 bottomColour = uBottom * clamp(texLum / uBottomLum, 0.0, 2.2);
+          diffuseColor.rgb = mix(diffuseColor.rgb, topColour, clothMask.r * uTopOn);
+          diffuseColor.rgb = mix(diffuseColor.rgb, bottomColour, clothMask.g * uBottomOn);
+        }`,
+      );
+  };
+  material.customProgramCacheKey = () => 'goldenhour-recolourable';
 }
 
 function splitTrack(name: string): [string, string] {

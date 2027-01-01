@@ -37,6 +37,9 @@ All notable changes to Goldenhour are written here. The format follows
   the way.
 - Character picker ("Wybierz postać"): opens on the first visit and with `C`; the camera turns to
   face your character and each choice appears in the garden at once.
+- Clothing colours: "Góra" and "Dół" in the picker recolour the character's top and trousers or
+  skirt while folds, seams and patterns stay. `npm run avatars` finds the clothes on each character by
+  itself (colour groups, the skin of the hands, height on the body) and ships a small mask.
 - Faces come alive: blinking (sometimes twice), small eye movements, head and eyes turning towards
   someone to look at.
 

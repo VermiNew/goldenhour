@@ -53,6 +53,8 @@ const force = args.has('force');
 const manifest = JSON.parse(readFileSync(join(root, 'tools', 'avatars', 'manifest.json'), 'utf8'));
 const RAW = `https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/${manifest.source.commit}`;
 const SIZE = manifest.textureSize;
+/** Average brightness of each character's top and bottom clothes, for the recolouring shader. */
+const clothing = {};
 
 const log = msg => console.log(msg);
 const sha1 = buf => createHash('sha1').update(buf).digest('hex');
@@ -133,7 +135,8 @@ async function buildAvatar(entry) {
   const out = join(outDir, `${id}.glb`);
   const thumb = join(outDir, `${id}.webp`);
   const base = `Assets/Avatars/Adults/${id}`;
-  if (force || !existsSync(out)) {
+  if (force || !existsSync(out) || !clothing[id]) {
+    mkdirSync(outDir, { recursive: true });
     const doc = await io.read(await convert(`${base}/Export/${id}.fbx`));
     doc.createExtension(EXTTextureWebP).setRequired(true);
     for (const material of doc.getRoot().listMaterials()) {
@@ -153,6 +156,19 @@ async function buildAvatar(entry) {
         material.setAlphaMode('OPAQUE');
       }
     }
+    // Where the clothes are, for recolouring (before compression: the analysis reads the mesh).
+    const names = doc.getRoot().listMaterials().map(m => m.getName());
+    const bodyName = names.find(n => /_body$/.test(n));
+    const headName = names.find(n => /_head$/.test(n));
+    const hip = doc.getRoot().listNodes().find(n => n.getName() === 'Bip01')?.getWorldTranslation()[1] ?? 0.92;
+    const hands = doc.getRoot().listNodes().filter(n => /^Bip01 [LR] (Hand|Finger)/.test(n.getName())).map(n => n.getWorldTranslation());
+    if (bodyName && headName) {
+      const clothes = await clothingMask(doc, base, bodyName, headName, hip, hands);
+      writeFileSync(join(outDir, `${id}.clothes.webp`), clothes.webp);
+      clothing[id] = { top: clothes.top, bottom: clothes.bottom };
+      log(`  clothes ${id}: ${clothes.groups.map(g => `${g.kind}(${g.median.toFixed(2)} m, skin ΔE ${g.skinDistance.toFixed(0)}, ${g.count})`).join(' ')}`);
+    }
+
     // Converter leftovers: an empty animation and helper nodes without meshes.
     for (const anim of doc.getRoot().listAnimations()) anim.dispose();
     await doc.transform(prune({ keepLeaves: true }), dedup(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
@@ -167,6 +183,187 @@ async function buildAvatar(entry) {
   }
   const kb = Math.round(readFileSync(out).length / 1024);
   log(`✓ character ${id} (${kb} KB)`);
+}
+
+// ---------------------------------------------------------------- Clothing colours
+
+/*
+  Finds the clothes on a character's body texture, so players can recolour them.
+  Rocketbox bakes clothes and skin into one texture, laid out differently for
+  every character, so this works from the model itself:
+
+  1. Every texel the body mesh uses is rasterized from the triangles in UV space,
+     which gives each texel its height on the body in the rest pose.
+  2. Those texels are grouped by colour (k-means in Lab).
+  3. A group that matches the skin of the face is skin; the others are clothes,
+     "top" if most of their texels sit above the hips, "bottom" below them down to
+     the ankles (shoes stay as they are).
+
+  Output: a small mask (red = top, green = bottom) and the average brightness of
+  each, which the game's shader needs to keep folds, seams and patterns when it
+  recolours.
+*/
+const toLinear = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+function lab(r, g, b) {
+  const R = toLinear(r / 255);
+  const G = toLinear(g / 255);
+  const B = toLinear(b / 255);
+  const f = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const x = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047);
+  const y = f(0.2126 * R + 0.7152 * G + 0.0722 * B);
+  const z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+
+async function rgbaAt(buf, size) {
+  const img = decodeTga(buf);
+  return (await sharp(img.data, { raw: { width: img.width, height: img.height, channels: 4 } }).resize(size, size).raw().toBuffer());
+}
+
+async function clothingMask(doc, base, bodyName, headName, hipY, hands) {
+  const N = 256; // analysis resolution
+  const M = 512; // mask resolution
+  const body = await rgbaAt(await fetchSource(`${base}/Textures/${bodyName}_color.tga`), M);
+  const headBuf = await fetchSource(`${base}/Textures/${headName}_color.tga`);
+  const head = await rgbaAt(headBuf, 256);
+
+  // 1. Height of each used texel, from the body triangles.
+  const height = new Float32Array(N * N).fill(NaN);
+  const side = new Float32Array(N * N);
+  const nearHand = new Uint8Array(N * N);
+  for (const mesh of doc.getRoot().listMeshes()) {
+    // Vertex positions are in the mesh node's space: through its world matrix to get metres above the feet.
+    const node = doc.getRoot().listNodes().find(n => n.getMesh() === mesh);
+    const w = node ? node.getWorldMatrix() : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const world = p => [w[0] * p[0] + w[4] * p[1] + w[8] * p[2] + w[12], w[1] * p[0] + w[5] * p[1] + w[9] * p[2] + w[13], w[2] * p[0] + w[6] * p[1] + w[10] * p[2] + w[14]];
+    for (const prim of mesh.listPrimitives()) {
+      if (prim.getMaterial()?.getName() !== bodyName) continue;
+      const pos = prim.getAttribute('POSITION');
+      const uv = prim.getAttribute('TEXCOORD_0');
+      const idx = prim.getIndices();
+      const P = [], U = [];
+      for (let t = 0; t < idx.getCount(); t += 3) {
+        const tri = [idx.getScalar(t), idx.getScalar(t + 1), idx.getScalar(t + 2)];
+        const ws = tri.map(i => world(pos.getElement(i, P)));
+        const ys = ws.map(v => v[1]);
+        const uvs = tri.map(i => uv.getElement(i, U).slice());
+        const xs = uvs.map(u => u[0] * N);
+        const vs = uvs.map(u => u[1] * N);
+        const minX = Math.max(0, Math.floor(Math.min(...xs)));
+        const maxX = Math.min(N - 1, Math.ceil(Math.max(...xs)));
+        const minY = Math.max(0, Math.floor(Math.min(...vs)));
+        const maxY = Math.min(N - 1, Math.ceil(Math.max(...vs)));
+        const d = (vs[1] - vs[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (vs[0] - vs[2]);
+        if (Math.abs(d) < 1e-9) continue;
+        for (let py = minY; py <= maxY; py++) {
+          for (let px = minX; px <= maxX; px++) {
+            const x = px + 0.5, y = py + 0.5;
+            const a = ((vs[1] - vs[2]) * (x - xs[2]) + (xs[2] - xs[1]) * (y - vs[2])) / d;
+            const b = ((vs[2] - vs[0]) * (x - xs[2]) + (xs[0] - xs[2]) * (y - vs[2])) / d;
+            const c = 1 - a - b;
+            if (a < -0.02 || b < -0.02 || c < -0.02) continue;
+            const k = py * N + px;
+            const wx = a * ws[0][0] + b * ws[1][0] + c * ws[2][0];
+            const wz = a * ws[0][2] + b * ws[1][2] + c * ws[2][2];
+            height[k] = a * ys[0] + b * ys[1] + c * ys[2];
+            side[k] = wx;
+            nearHand[k] = hands.some(h => Math.hypot(wx - h[0], height[k] - h[1], wz - h[2]) < 0.11) ? 1 : 0;
+          }
+        }
+      }
+    }
+  }
+
+  // 2. Colour groups of the used texels.
+  const samples = [];
+  for (let i = 0; i < N * N; i++) {
+    if (Number.isNaN(height[i])) continue;
+    const mx = Math.floor(((i % N) + 0.5) * (M / N));
+    const my = Math.floor((Math.floor(i / N) + 0.5) * (M / N));
+    const o = (my * M + mx) * 4;
+    samples.push({ i, lab: lab(body[o], body[o + 1], body[o + 2]), y: height[i], x: side[i], hand: nearHand[i] });
+  }
+  const K = 7;
+  let centres = Array.from({ length: K }, (_, k) => samples[Math.floor(((k + 0.5) / K) * samples.length)].lab.slice());
+  const label = new Int8Array(samples.length);
+  const nearest = l => {
+    let best = 0, bd = Infinity;
+    for (let k = 0; k < K; k++) {
+      const c = centres[k];
+      const dd = (l[0] - c[0]) ** 2 + (l[1] - c[1]) ** 2 + (l[2] - c[2]) ** 2;
+      if (dd < bd) { bd = dd; best = k; }
+    }
+    return best;
+  };
+  for (let iter = 0; iter < 12; iter++) {
+    const sum = Array.from({ length: K }, () => [0, 0, 0, 0]);
+    samples.forEach((s, j) => {
+      const k = nearest(s.lab);
+      label[j] = k;
+      sum[k][0] += s.lab[0]; sum[k][1] += s.lab[1]; sum[k][2] += s.lab[2]; sum[k][3]++;
+    });
+    centres = sum.map((s, k) => (s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : centres[k]));
+  }
+
+  // 3. Skin: the colour of the hands (always bare), and never a group that covers the
+  //    middle of the chest (always clothed). Then top or bottom by height.
+  let sk = [0, 0, 0], n = 0;
+  for (const smp of samples) {
+    if (!smp.hand) continue;
+    sk[0] += smp.lab[0]; sk[1] += smp.lab[1]; sk[2] += smp.lab[2]; n++;
+  }
+  if (n < 20) {
+    // No hand texels found: fall back to the forehead and cheeks of the face texture.
+    sk = [0, 0, 0]; n = 0;
+    for (const [cx, cy] of [[128, 66], [108, 96], [148, 96]]) {
+      for (let y = cy - 6; y <= cy + 6; y++) for (let x = cx - 6; x <= cx + 6; x++) {
+        const o = (y * 256 + x) * 4;
+        const l = lab(head[o], head[o + 1], head[o + 2]);
+        sk[0] += l[0]; sk[1] += l[1]; sk[2] += l[2]; n++;
+      }
+    }
+  }
+  sk = sk.map(v => v / n);
+  const groups = centres.map((c, k) => {
+    const mine = samples.filter((_, j) => label[j] === k);
+    const ys = mine.map(s => s.y).sort((a, b) => a - b);
+    const median = ys[Math.floor(ys.length / 2)] ?? 0;
+    const chest = mine.filter(s => Math.abs(s.x) < 0.12 && s.y > hipY + 0.1 && s.y < hipY + 0.4).length / Math.max(1, mine.length);
+    const above = mine.filter(s => s.y > hipY).length / Math.max(1, mine.length);
+    // Skin is told apart by its redness more than by brightness (shading varies a lot over a body).
+    const skinDistance = Math.hypot((c[0] - sk[0]) * 0.5, (c[1] - sk[1]) * 2, c[2] - sk[2]);
+    const skin = skinDistance < 16 && chest < 0.03;
+    const kind = skin || !ys.length ? 'none' : above > 0.85 ? 'top' : above < 0.15 ? (median > 0.14 ? 'bottom' : 'none') : 'mixed';
+    return { kind, median, skinDistance, count: ys.length };
+  });
+
+  // Mask at full resolution: each texel takes its colour group's kind, unless its own
+  // height clearly says otherwise (white sneakers grouped with a white shirt, say).
+  const mask = Buffer.alloc(M * M * 4);
+  const lum = { top: [0, 0], bottom: [0, 0] };
+  for (let my = 0; my < M; my++) {
+    for (let mx = 0; mx < M; mx++) {
+      const cell = Math.floor((my / M) * N) * N + Math.floor((mx / M) * N);
+      const h = height[cell];
+      // Hands are always bare, whatever colour group they fell into.
+      if (Number.isNaN(h) || nearHand[cell]) continue;
+      const o = (my * M + mx) * 4;
+      let kind = groups[nearest(lab(body[o], body[o + 1], body[o + 2]))].kind;
+      // The same colour above and below the hips (a denim jacket with jeans): split by height.
+      if (kind === 'mixed') kind = h > hipY ? 'top' : 'bottom';
+      if (kind === 'top' && h < hipY - 0.25) kind = 'none';
+      if (kind === 'bottom' && (h < 0.11 || h > hipY + 0.3)) kind = 'none';
+      if (kind === 'none') continue;
+      mask[o + (kind === 'top' ? 0 : 1)] = 255;
+      const Y = 0.2126 * toLinear(body[o] / 255) + 0.7152 * toLinear(body[o + 1] / 255) + 0.0722 * toLinear(body[o + 2] / 255);
+      lum[kind][0] += Y;
+      lum[kind][1]++;
+    }
+  }
+  for (let i = 3; i < mask.length; i += 4) mask[i] = 255;
+  const webp = await sharp(mask, { raw: { width: M, height: M, channels: 4 } }).blur(0.8).removeAlpha().webp({ lossless: true }).toBuffer();
+  const avg = k => (lum[k][1] > 200 ? Math.round((lum[k][0] / lum[k][1]) * 1000) / 1000 : 0);
+  return { webp, top: avg('top'), bottom: avg('bottom'), groups };
 }
 
 // ---------------------------------------------------------------- Movements
@@ -266,7 +463,15 @@ async function buildAnimations(sex) {
 function writeCatalog(clips) {
   const catalog = {
     source: manifest.source,
-    avatars: manifest.avatars.map(a => ({ id: a.id, sex: a.sex, label: a.label, model: `${a.id}.glb`, picture: `${a.id}.webp` })),
+    avatars: manifest.avatars.map(a => ({
+      id: a.id,
+      sex: a.sex,
+      label: a.label,
+      model: `${a.id}.glb`,
+      picture: `${a.id}.webp`,
+      clothes: `${a.id}.clothes.webp`,
+      clothesBrightness: clothing[a.id] ?? { top: 0, bottom: 0 },
+    })),
     animations: { f: 'animations-f.glb', m: 'animations-m.glb' },
     clips,
   };
@@ -303,10 +508,11 @@ function writeRegister() {
 
 if (!existsSync(converter)) throw new Error(`FBX2glTF not found at ${converter}: run npm install`);
 mkdirSync(outDir, { recursive: true });
-for (const entry of manifest.avatars) if (!only || only.has(entry.id)) await buildAvatar(entry);
-
 const catalogPath = join(outDir, 'catalog.json');
-let clips = existsSync(catalogPath) ? JSON.parse(readFileSync(catalogPath, 'utf8')).clips : {};
+const previous = existsSync(catalogPath) ? JSON.parse(readFileSync(catalogPath, 'utf8')) : {};
+for (const a of previous.avatars ?? []) if (a.clothesBrightness?.top || a.clothesBrightness?.bottom) clothing[a.id] ??= a.clothesBrightness;
+let clips = previous.clips ?? {};
+for (const entry of manifest.avatars) if (!only || only.has(entry.id)) await buildAvatar(entry);
 if (!args.has('skip-animations')) {
   clips = {};
   for (const sex of ['f', 'm']) clips[sex] = await buildAnimations(sex);

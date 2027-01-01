@@ -56,6 +56,12 @@ height scaled to the character, so everyone keeps their own proportions. Walking
 stroll, walk and jog recordings at one shared step phase that advances with the distance covered,
 so the feet do not slide.
 
+Clothing colours: `clothingMask` in the build finds each character's clothes (the texels the body
+mesh uses, grouped by colour in Lab; a group the colour of the hands is skin unless it covers the
+middle of the chest; top or bottom by height on the body) and writes `<id>.clothes.webp`. The body
+shader in `src/avatar/avatar.ts` replaces the colour there and keeps each texel's brightness
+relative to the garment's average. To check a mask, overlay it on the body texture.
+
 ## Looking at the garden
 
 - `?preset=low|medium|high|ultra` picks a graphics preset for the visit; `1`–`4` switch it live.

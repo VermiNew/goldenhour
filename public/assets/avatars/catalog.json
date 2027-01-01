@@ -12,168 +12,288 @@
       "sex": "f",
       "label": "Różowa koszula",
       "model": "Female_Adult_01.glb",
-      "picture": "Female_Adult_01.webp"
+      "picture": "Female_Adult_01.webp",
+      "clothes": "Female_Adult_01.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.224,
+        "bottom": 0.089
+      }
     },
     {
       "id": "Female_Adult_02",
       "sex": "f",
       "label": "Biały sweter",
       "model": "Female_Adult_02.glb",
-      "picture": "Female_Adult_02.webp"
+      "picture": "Female_Adult_02.webp",
+      "clothes": "Female_Adult_02.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.474,
+        "bottom": 0.11
+      }
     },
     {
       "id": "Female_Adult_04",
       "sex": "f",
       "label": "Skórzana kurtka",
       "model": "Female_Adult_04.glb",
-      "picture": "Female_Adult_04.webp"
+      "picture": "Female_Adult_04.webp",
+      "clothes": "Female_Adult_04.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.027,
+        "bottom": 0.09
+      }
     },
     {
       "id": "Female_Adult_05",
       "sex": "f",
       "label": "Różowa marynarka",
       "model": "Female_Adult_05.glb",
-      "picture": "Female_Adult_05.webp"
+      "picture": "Female_Adult_05.webp",
+      "clothes": "Female_Adult_05.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.398,
+        "bottom": 0.072
+      }
     },
     {
       "id": "Female_Adult_07",
       "sex": "f",
       "label": "Brązowa kurtka",
       "model": "Female_Adult_07.glb",
-      "picture": "Female_Adult_07.webp"
+      "picture": "Female_Adult_07.webp",
+      "clothes": "Female_Adult_07.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.02,
+        "bottom": 0.078
+      }
     },
     {
       "id": "Female_Adult_08",
       "sex": "f",
       "label": "Szara koszulka",
       "model": "Female_Adult_08.glb",
-      "picture": "Female_Adult_08.webp"
+      "picture": "Female_Adult_08.webp",
+      "clothes": "Female_Adult_08.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.215,
+        "bottom": 0.056
+      }
     },
     {
       "id": "Female_Adult_09",
       "sex": "f",
       "label": "Długi kardigan",
       "model": "Female_Adult_09.glb",
-      "picture": "Female_Adult_09.webp"
+      "picture": "Female_Adult_09.webp",
+      "clothes": "Female_Adult_09.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.074,
+        "bottom": 0.015
+      }
     },
     {
       "id": "Female_Adult_12",
       "sex": "f",
       "label": "Bluza z kapturem",
       "model": "Female_Adult_12.glb",
-      "picture": "Female_Adult_12.webp"
+      "picture": "Female_Adult_12.webp",
+      "clothes": "Female_Adult_12.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.017,
+        "bottom": 0.113
+      }
     },
     {
       "id": "Female_Adult_13",
       "sex": "f",
       "label": "Szara kamizelka",
       "model": "Female_Adult_13.glb",
-      "picture": "Female_Adult_13.webp"
+      "picture": "Female_Adult_13.webp",
+      "clothes": "Female_Adult_13.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.056,
+        "bottom": 0.047
+      }
     },
     {
       "id": "Female_Adult_14",
       "sex": "f",
       "label": "Beżowy sweter",
       "model": "Female_Adult_14.glb",
-      "picture": "Female_Adult_14.webp"
+      "picture": "Female_Adult_14.webp",
+      "clothes": "Female_Adult_14.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.2,
+        "bottom": 0.017
+      }
     },
     {
       "id": "Female_Adult_15",
       "sex": "f",
       "label": "Niebieska koszula",
       "model": "Female_Adult_15.glb",
-      "picture": "Female_Adult_15.webp"
+      "picture": "Female_Adult_15.webp",
+      "clothes": "Female_Adult_15.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.069,
+        "bottom": 0.031
+      }
     },
     {
       "id": "Female_Adult_17",
       "sex": "f",
       "label": "Zielona koszulka",
       "model": "Female_Adult_17.glb",
-      "picture": "Female_Adult_17.webp"
+      "picture": "Female_Adult_17.webp",
+      "clothes": "Female_Adult_17.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.287,
+        "bottom": 0.301
+      }
     },
     {
       "id": "Male_Adult_01",
       "sex": "m",
       "label": "Koszulka w paski",
       "model": "Male_Adult_01.glb",
-      "picture": "Male_Adult_01.webp"
+      "picture": "Male_Adult_01.webp",
+      "clothes": "Male_Adult_01.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.413,
+        "bottom": 0.265
+      }
     },
     {
       "id": "Male_Adult_02",
       "sex": "m",
       "label": "Jasny sweter",
       "model": "Male_Adult_02.glb",
-      "picture": "Male_Adult_02.webp"
+      "picture": "Male_Adult_02.webp",
+      "clothes": "Male_Adult_02.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.312,
+        "bottom": 0.016
+      }
     },
     {
       "id": "Male_Adult_04",
       "sex": "m",
       "label": "Kurtka z kapturem",
       "model": "Male_Adult_04.glb",
-      "picture": "Male_Adult_04.webp"
+      "picture": "Male_Adult_04.webp",
+      "clothes": "Male_Adult_04.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.034,
+        "bottom": 0.034
+      }
     },
     {
       "id": "Male_Adult_06",
       "sex": "m",
       "label": "Czerwona bluzka",
       "model": "Male_Adult_06.glb",
-      "picture": "Male_Adult_06.webp"
+      "picture": "Male_Adult_06.webp",
+      "clothes": "Male_Adult_06.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.099,
+        "bottom": 0.025
+      }
     },
     {
       "id": "Male_Adult_07",
       "sex": "m",
       "label": "Szara marynarka",
       "model": "Male_Adult_07.glb",
-      "picture": "Male_Adult_07.webp"
+      "picture": "Male_Adult_07.webp",
+      "clothes": "Male_Adult_07.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.045,
+        "bottom": 0.039
+      }
     },
     {
       "id": "Male_Adult_08",
       "sex": "m",
       "label": "Błękitna koszula",
       "model": "Male_Adult_08.glb",
-      "picture": "Male_Adult_08.webp"
+      "picture": "Male_Adult_08.webp",
+      "clothes": "Male_Adult_08.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.343,
+        "bottom": 0.022
+      }
     },
     {
       "id": "Male_Adult_09",
       "sex": "m",
       "label": "Granatowa koszulka",
       "model": "Male_Adult_09.glb",
-      "picture": "Male_Adult_09.webp"
+      "picture": "Male_Adult_09.webp",
+      "clothes": "Male_Adult_09.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.017,
+        "bottom": 0.15
+      }
     },
     {
       "id": "Male_Adult_10",
       "sex": "m",
       "label": "Czerwona bluza",
       "model": "Male_Adult_10.glb",
-      "picture": "Male_Adult_10.webp"
+      "picture": "Male_Adult_10.webp",
+      "clothes": "Male_Adult_10.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.063,
+        "bottom": 0.024
+      }
     },
     {
       "id": "Male_Adult_11",
       "sex": "m",
       "label": "Ciemna koszula",
       "model": "Male_Adult_11.glb",
-      "picture": "Male_Adult_11.webp"
+      "picture": "Male_Adult_11.webp",
+      "clothes": "Male_Adult_11.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.025,
+        "bottom": 0.129
+      }
     },
     {
       "id": "Male_Adult_12",
       "sex": "m",
       "label": "Kurtka dżinsowa",
       "model": "Male_Adult_12.glb",
-      "picture": "Male_Adult_12.webp"
+      "picture": "Male_Adult_12.webp",
+      "clothes": "Male_Adult_12.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.078,
+        "bottom": 0.174
+      }
     },
     {
       "id": "Male_Adult_16",
       "sex": "m",
       "label": "Niebieska koszulka",
       "model": "Male_Adult_16.glb",
-      "picture": "Male_Adult_16.webp"
+      "picture": "Male_Adult_16.webp",
+      "clothes": "Male_Adult_16.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.093,
+        "bottom": 0.132
+      }
     },
     {
       "id": "Male_Adult_17",
       "sex": "m",
       "label": "Sportowa bluza",
       "model": "Male_Adult_17.glb",
-      "picture": "Male_Adult_17.webp"
+      "picture": "Male_Adult_17.webp",
+      "clothes": "Male_Adult_17.clothes.webp",
+      "clothesBrightness": {
+        "top": 0.16,
+        "bottom": 0.035
+      }
     }
   ],
   "animations": {

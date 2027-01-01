@@ -316,9 +316,74 @@ body {
 
 .picker__foot {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 16px;
   padding: 16px 24px 24px;
   border-top: 1px solid var(--ink-3);
+}
+
+.picker__done {
+  align-self: flex-end;
+}
+
+.picker__colours {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.swatches__label {
+  width: 40px;
+  flex: none;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.swatches__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.swatch {
+  width: 26px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+  cursor: pointer;
+  transition: box-shadow var(--fade);
+}
+
+.swatch--own {
+  width: auto;
+  padding: 0 10px;
+  background: var(--ink-3);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+}
+
+.swatch[aria-checked='true'] {
+  box-shadow: inset 0 0 0 2px var(--honey), inset 0 0 0 4px var(--ink-2);
+}
+
+.swatch--own[aria-checked='true'] {
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--honey);
+}
+
+.swatch:focus-visible {
+  outline: 2px solid var(--honey-2);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

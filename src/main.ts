@@ -12,11 +12,12 @@
     ?view=front                     third-person camera in front of the character (screenshots)
     ?distance=<m>                   third-person camera distance (screenshots)
     ?eyes-closed, ?look-camera      face tests: eyelids shut, head and eyes towards the camera
+    ?top=<hex>&bottom=<hex>         clothing colours without the # (screenshots)
     ?speed=<m/s>                    play the character's steps at this speed without moving (screenshots)
 */
 import './styles/main.css';
 import * as THREE from 'three';
-import { loadAvatar, loadCatalog } from './avatar/avatar.ts';
+import { loadAvatar, loadCatalog, type ClothesColours } from './avatar/avatar.ts';
 import { createWalkCamera } from './camera/walk-camera.ts';
 import { createPlayer, type Collider } from './player/player.ts';
 import { Progress } from './core/progress.ts';
@@ -122,6 +123,7 @@ async function start(): Promise<void> {
   const wanted = params.get('avatar') ?? readStored('goldenhour.avatar') ?? 'Male_Adult_01';
   const entry = catalog.avatars.find(a => a.id === wanted) ?? catalog.avatars[0]!;
   let avatar = await loadAvatar(entry, catalog);
+  avatar.setClothes(storedClothes(avatar.entry.id));
   scene.add(avatar.root);
   const colliders: Collider[] = [
     ...spots.map(t => ({ x: t.x, z: t.z, r: t.preset.startsWith('Bush') ? 0.7 : 0.22 + t.height * 0.018 })),
@@ -132,6 +134,9 @@ async function start(): Promise<void> {
   const player = createPlayer(camera, canvas, avatar, colliders, (x, z) => pondDistance(x, z) < 0.35);
   const forcedSpeed = params.has('speed') ? Number(params.get('speed')) : null;
   if (params.has('eyes-closed')) avatar.holdEyesClosed(true);
+  if (params.has('top') || params.has('bottom')) {
+    avatar.setClothes({ top: params.get('top') ? `#${params.get('top')}` : null, bottom: params.get('bottom') ? `#${params.get('bottom')}` : null });
+  }
 
   const pipeline = createPipeline(renderer, scene, camera, settings, sunSource);
   const syncResolution = () => {
@@ -215,9 +220,18 @@ async function start(): Promise<void> {
       scene.remove(old.root);
       old.dispose();
       avatar = replacement;
+      avatar.setClothes(storedClothes(next.id));
       player.setAvatar(avatar);
       player.setPortrait(true);
       writeStored('goldenhour.avatar', next.id);
+      picker.refresh();
+    },
+    currentClothes: () => avatar.clothes,
+    onClothes: colours => {
+      avatar.setClothes(colours);
+      const all = readClothes();
+      all[avatar.entry.id] = colours;
+      writeStored('goldenhour.clothes', JSON.stringify(all));
     },
     onOpenChange: open => {
       player.setEnabled(!open);
@@ -275,6 +289,20 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   (window as unknown as { goldenhour: unknown }).goldenhour = { ready: true, renderer, scene, camera, get avatar() { return avatar; } };
+}
+
+function readClothes(): Record<string, ClothesColours> {
+  try {
+    return JSON.parse(readStored('goldenhour.clothes') ?? '{}') as Record<string, ClothesColours>;
+  } catch {
+    return {};
+  }
+}
+
+function storedClothes(id: string): ClothesColours {
+  const c = readClothes()[id];
+  const hex = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
+  return { top: hex(c?.top), bottom: hex(c?.bottom) };
 }
 
 function writeStored(key: string, value: string): void {

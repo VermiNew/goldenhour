@@ -7,9 +7,11 @@
   Keyboard: arrows move between people, Enter or Space picks, Esc closes
   (when you already have a character).
 */
-import type { Catalog, CatalogEntry } from '../avatar/avatar.ts';
+import type { Catalog, CatalogEntry, ClothesColours } from '../avatar/avatar.ts';
 
 export interface CharacterPicker {
+  /** Shows the current character and colours again (after a character has loaded). */
+  refresh(): void;
   open(): void;
   close(): void;
   readonly isOpen: boolean;
@@ -21,9 +23,40 @@ export interface PickerOptions {
   /** Called when a person is clicked; the scene swaps the character. */
   onPick: (entry: CatalogEntry) => void;
   onOpenChange: (open: boolean) => void;
+  currentClothes: () => ClothesColours;
+  /** Called when a clothing colour is chosen; the scene recolours at once. */
+  onClothes: (colours: ClothesColours) => void;
   /** Whether Esc may close it (not before the first choice). */
   canClose: () => boolean;
 }
+
+/** Calm, everyday clothing colours (no neon): name for screen readers, then the colour. */
+const TOPS: [string, string][] = [
+  ['kremowy', '#e6dfd1'],
+  ['szary', '#8d8b86'],
+  ['grafitowy', '#3a3936'],
+  ['granatowy', '#2f3b57'],
+  ['błękitny', '#7fa3c4'],
+  ['butelkowa zieleń', '#3e5a40'],
+  ['oliwkowy', '#77743f'],
+  ['musztardowy', '#c39a3c'],
+  ['ceglasty', '#a5533a'],
+  ['bordowy', '#6c2a35'],
+  ['pudrowy róż', '#cf98a0'],
+  ['lawendowy', '#9c93b8'],
+];
+const BOTTOMS: [string, string][] = [
+  ['dżinsowy', '#3d4f6d'],
+  ['jasny dżins', '#7189a8'],
+  ['czarny', '#262422'],
+  ['grafitowy', '#48474a'],
+  ['beżowy', '#b9a57f'],
+  ['khaki', '#857750'],
+  ['brązowy', '#5b4231'],
+  ['granatowy', '#2a3350'],
+  ['oliwkowy', '#5c5c37'],
+  ['kremowy', '#ddd5c4'],
+];
 
 const SECTIONS: { sex: 'f' | 'm'; title: string }[] = [
   { sex: 'f', title: 'Kobiety' },
@@ -45,6 +78,10 @@ export function createCharacterPicker(options: PickerOptions): CharacterPicker {
       </header>
       <div class="picker__list" tabindex="-1"></div>
       <footer class="picker__foot">
+        <div class="picker__colours">
+          <div class="swatches" data-part="top"><span class="swatches__label">Góra</span><div class="swatches__row" role="radiogroup" aria-label="Kolor góry"></div></div>
+          <div class="swatches" data-part="bottom"><span class="swatches__label">Dół</span><div class="swatches__row" role="radiogroup" aria-label="Kolor dołu"></div></div>
+        </div>
         <button type="button" class="button button--main picker__done">Idę do ogrodu</button>
       </footer>
     </div>`;
@@ -79,7 +116,41 @@ export function createCharacterPicker(options: PickerOptions): CharacterPicker {
     list.append(title, grid);
   }
 
+  // Clothing colours: "Własny" keeps the character's own colour, then the palette.
+  const swatchRows = new Map<'top' | 'bottom', HTMLButtonElement[]>();
+  for (const [part, palette] of [['top', TOPS], ['bottom', BOTTOMS]] as const) {
+    const row = root.querySelector<HTMLDivElement>(`.swatches[data-part="${part}"] .swatches__row`)!;
+    const buttons: HTMLButtonElement[] = [];
+    for (const [name, hex] of [['własny kolor', ''] as [string, string], ...palette]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = hex ? 'swatch' : 'swatch swatch--own';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-label', name);
+      b.title = name.charAt(0).toUpperCase() + name.slice(1);
+      b.dataset.hex = hex;
+      if (hex) b.style.setProperty('--swatch', hex);
+      else b.textContent = 'Własny';
+      b.addEventListener('click', () => {
+        const next = { ...options.currentClothes(), [part]: hex || null };
+        options.onClothes(next);
+        markColours();
+      });
+      row.append(b);
+      buttons.push(b);
+    }
+    swatchRows.set(part, buttons);
+  }
+  const markColours = () => {
+    const now = options.currentClothes();
+    for (const [part, buttons] of swatchRows) {
+      const hex = now[part] ?? '';
+      for (const b of buttons) b.setAttribute('aria-checked', String(b.dataset.hex === hex));
+    }
+  };
+
   const mark = () => {
+    markColours();
     const id = options.current();
     for (const card of cards) {
       const selected = card.dataset.id === id;
@@ -92,6 +163,7 @@ export function createCharacterPicker(options: PickerOptions): CharacterPicker {
     options.onPick(entry);
     mark();
   };
+
 
   // Arrow keys move through the grid as it is laid out on screen.
   const columns = () => {
@@ -126,6 +198,9 @@ export function createCharacterPicker(options: PickerOptions): CharacterPicker {
 
   let isOpen = false;
   const picker: CharacterPicker = {
+    refresh() {
+      mark();
+    },
     get isOpen() {
       return isOpen;
     },
