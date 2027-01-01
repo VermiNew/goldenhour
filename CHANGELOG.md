@@ -107,6 +107,12 @@ All notable changes to Goldenhour are written here. The format follows
   trees switch to simpler versions sooner (20 m and 48 m instead of 26 m and 60 m), leaves take their soft
   sky reflection from the sky light already worked out instead of two more texture reads, and Wysokie has a
   thinner ring of real forest trees (150 instead of 190) with the same forest of pictures behind it.
+- Wysokie is lighter where the test showed the cost: trees switch to simpler versions sooner (18 m and
+  40 m) and use one card per leaf from the middle distance, the glow uses six blur levels instead of eight,
+  shadows in corners are computed in the lighter mode (the baked shade carries the ground), and the pond's
+  reflection is drawn at 40% resolution.
+- Nights are less murky: a little more moonlight, brighter lamps, and a soft glow of light around every
+  lamp's foot on the ground, so a lamp visibly lights the path and grass around it.
 - Below Ultra the sun's shadows and the pond's reflection take turns: each is redrawn every other frame,
   never both in the same frame.
 - Lighter on the graphics card again, with the same look: the ground reads only the textures that are

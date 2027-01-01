@@ -11,15 +11,20 @@
 
   The falloff is the same as three.js uses for the real lamp lights (inverse
   square, the cosine of the angle to the ground, and the same cut-off at the
-  light's range), so baked and real light match.
+  light's range), so baked and real light match, plus a soft glow around the
+  lamp's foot so the light seems to fill its surroundings.
 */
 import * as THREE from 'three';
 import { DETAIL_SIZE } from './layout.ts';
 
 /** The real lamp lights: candela at full night, range in metres, colour. */
-export const LAMP_INTENSITY = 16;
+export const LAMP_INTENSITY = 22;
 export const LAMP_RANGE = 18;
 export const LAMP_COLOR = new THREE.Color().setRGB(1.0, 0.66, 0.36, THREE.SRGBColorSpace);
+
+/** The soft glow around each lamp's foot: how far (m), and how strong next to the brightest spot. */
+const LAMP_GLOW_RADIUS = 10;
+const LAMP_GLOW = 0.7;
 
 /** Shared by the ground and grass shaders; `uLampIntensity` follows the night (props.setNight). */
 export const lampUniforms = {
@@ -59,12 +64,17 @@ export function bakeLampPools(heads: { x: number; z: number; height: number }[],
         const d = Math.sqrt(d2);
         // three.js: intensity / d² × smooth cut-off at the range; × cos(angle) = h / d on flat ground.
         const cutoff = Math.max(0, 1 - (d / LAMP_RANGE) ** 4) ** 2;
-        light[j * res + i]! += (1 / d2) * cutoff * (h / d);
+        // Plus a wide, soft glow around the foot of the lamp: light bouncing off the path and the
+        // glass's haze. Strictly physical light makes a small hot spot and leaves the lamp's
+        // surroundings black, which reads as a lamp that does not light anything.
+        const flat = Math.hypot(x - head.x, z - head.z) / LAMP_GLOW_RADIUS;
+        const glow = flat < 1 ? (1 - flat * flat) ** 2 * (LAMP_GLOW / (h * h)) : 0;
+        light[j * res + i]! += (1 / d2) * cutoff * (h / d) + glow;
       }
     }
   }
   // Stored as the square root (more steps in the dim tail, where the eye notices them), scaled so
-  // that directly under a lamp at 3.45 m is about 0.5: overlapping pools still fit.
+  // that directly under a lamp at 3.45 m is about 0.65: overlapping pools still fit.
   const scale = 3.45 * 3.45 * 0.25;
   const data = new Uint8Array(res * res);
   for (let k = 0; k < data.length; k++) data[k] = Math.round(Math.min(1, Math.sqrt(light[k]! * scale)) * 255);

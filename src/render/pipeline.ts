@@ -115,7 +115,8 @@ export function createPipeline(
       effects.push(rays);
     }
     if (s.bloom > 0) {
-      effects.push(new BloomEffect({ intensity: s.bloom * 1.4, luminanceThreshold: 1.1, luminanceSmoothing: 0.35, mipmapBlur: true, radius: 0.72 }));
+      // Six blur levels below Ultra instead of eight: the two widest add a haze nobody notices, and cost.
+      effects.push(new BloomEffect({ intensity: s.bloom * 1.4, luminanceThreshold: 1.1, luminanceSmoothing: 0.35, mipmapBlur: true, radius: 0.72, levels: s.preset === 'ultra' ? 8 : 6 }));
     }
     effects.push(new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }));
     // A warm, slightly soft late-summer grade. Subtle on purpose.

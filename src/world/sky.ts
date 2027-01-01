@@ -65,7 +65,7 @@ const NIGHT: [number, number, number] = [0.42, 0.55, 1.0];
 const NO_TINT: [number, number, number] = [1, 1, 1];
 
 const DAY: Keyframe[] = [
-  { time: 2.5, sky: 'qwantani_moon_noon_puresky', az: 190, el: 58, light: 0.5, color: MOON, look: 0.22, tint: NIGHT },
+  { time: 2.5, sky: 'qwantani_moon_noon_puresky', az: 190, el: 58, light: 0.62, color: MOON, look: 0.28, tint: NIGHT },
   { time: 5.0, sky: 'qwantani_dawn_puresky', az: 58, el: -3, light: 0, color: [1.0, 0.62, 0.45], look: 0.5, tint: [0.85, 0.88, 1.0] },
   { time: 6.0, sky: 'qwantani_sunrise_puresky', az: 68, el: 2, light: 1.4, color: [1.0, 0.6, 0.38], look: 0.85 },
   { time: 7.5, sky: 'qwantani_morning_puresky', az: 88, el: 18, light: 3.6, color: [1.0, 0.84, 0.68], look: 0.74 },
@@ -77,8 +77,8 @@ const DAY: Keyframe[] = [
   { time: 19.75, sky: 'qwantani_sunset_puresky', az: 300, el: 4, light: 2.3, color: [1.0, 0.55, 0.32], look: 0.88 },
   { time: 20.5, sky: 'qwantani_dusk_1_puresky', az: 310, el: -3, light: 0, color: [1.0, 0.55, 0.4], look: 0.62 },
   { time: 21.25, sky: 'qwantani_dusk_2_puresky', az: 320, el: -8, light: 0, color: MOON, look: 0.36, tint: [0.7, 0.76, 1.0] },
-  { time: 22.25, sky: 'qwantani_moonrise_puresky', az: 112, el: 14, light: 0.38, color: MOON, look: 0.24, tint: NIGHT },
-  { time: 24.0, sky: 'qwantani_night_puresky', az: 150, el: 36, light: 0.45, color: MOON, look: 0.2, tint: NIGHT },
+  { time: 22.25, sky: 'qwantani_moonrise_puresky', az: 112, el: 14, light: 0.5, color: MOON, look: 0.3, tint: NIGHT },
+  { time: 24.0, sky: 'qwantani_night_puresky', az: 150, el: 36, light: 0.58, color: MOON, look: 0.27, tint: NIGHT },
 ];
 /** Golden hour: where the garden's light was designed, and the default. */
 export const DEFAULT_TIME = 18.5;

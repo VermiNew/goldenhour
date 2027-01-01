@@ -172,7 +172,9 @@ function simplify(options: Record<string, any>, detail: Detail): void {
   leaves.count = Math.max(1, Math.round(leaves.count * leafKeep));
   // Bigger cards keep the crown as full as before with far fewer of them.
   leaves.size *= 1 / Math.sqrt(leafKeep) * 0.92;
-  if (detail >= 2) leaves.billboard = 'single';
+  // From the middle distance on, one card per leaf instead of two crossed ones: half the leaf pixels to
+  // draw (leaves are the trees' main cost), and from 18 m the crossing cannot be told apart.
+  leaves.billboard = 'single';
 }
 
 function buildVariant(preset: TreeSpot['preset'], seed: number, detail: Detail = 0): Variant {
@@ -205,7 +207,7 @@ function buildVariant(preset: TreeSpot['preset'], seed: number, detail: Detail =
 }
 
 /** Distances (metres) at which a garden tree switches to detail 1 and 2. */
-const LOD_DISTANCES: [number, number] = [20, 48];
+const LOD_DISTANCES: [number, number] = [18, 40];
 
 export function createTrees(
   renderer: THREE.WebGLRenderer,
