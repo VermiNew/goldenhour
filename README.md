@@ -31,6 +31,8 @@ Open `http://localhost:5180`.
 - `npm run verify` runs every check (scripts, TypeScript, unit tests, build). Run it before each commit.
 - [docs/vision.md](docs/vision.md): what the game is for and the decisions behind it (Polish).
 - [docs/design-system.md](docs/design-system.md): colours, type and motion rules.
+- [docs/world.md](docs/world.md): the garden, its light and the performance budget (Polish).
+- [docs/multiplayer.md](docs/multiplayer.md): the plan for rooms, the server, voice and touch with consent (Polish).
 - [docs/development.md](docs/development.md): how the project is put together.
 - [docs/assets-and-licenses.md](docs/assets-and-licenses.md): where every model, texture and sound comes from, and under which licence.
 

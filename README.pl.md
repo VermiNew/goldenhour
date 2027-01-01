@@ -31,6 +31,8 @@ Otwórz `http://localhost:5180`.
 - `npm run verify` uruchamia wszystkie sprawdzenia (skrypty, TypeScript, testy, build). Przed każdym commitem.
 - [docs/vision.md](docs/vision.md): po co jest ta gra i jakie decyzje za nią stoją.
 - [docs/design-system.md](docs/design-system.md): kolory, czcionki i zasady ruchu.
+- [docs/world.md](docs/world.md): ogród, światło i budżet wydajności.
+- [docs/multiplayer.md](docs/multiplayer.md): plan pokoi, serwera, głosu i dotyku za zgodą.
 - [docs/development.md](docs/development.md): jak zbudowany jest projekt.
 - [docs/assets-and-licenses.md](docs/assets-and-licenses.md): skąd pochodzi każdy model, tekstura i dźwięk i na jakiej licencji.
 

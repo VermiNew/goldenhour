@@ -116,3 +116,5 @@ relative to the garment's average. To check a mask, overlay it on the body textu
   cuts the point light loop out of `lights_fragment_begin` instead (ground and grass get the lamps baked).
 - Rocketbox has no jump recording: jumping (`src/player/player.ts`) moves the root and asks the avatar
   to crouch and tuck its legs (`setJump`), which the foot IK turns into bent knees.
+- The performance test at full length takes hours under SwiftShader. `?bench-short` shrinks every count
+  to a few frames, to check that the test itself runs through (its numbers mean nothing).

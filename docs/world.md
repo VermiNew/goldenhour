@@ -87,9 +87,11 @@ mocniejszych kartach, **Niskie na grafice zintegrowanej Intela 13. generacji** (
 Gra to dopiero połowa: obok ma się zmieścić **śledzenie ciała z kamerki** (stoisz w pokoju,
 postać robi to samo — głaszcze, przytula). Dlatego świat nie może zjadać całej klatki:
 
-- **Świat: do ok. 10 ms na klatkę** (`FRAME_BUDGET_MS` w `src/render/benchmark.ts`). Przy
-  60 kl./s klatka ma 16,7 ms; reszta to zapas na kamerkę, głos i przeglądarkę. Test
-  wydajności poleca najwyższy preset, który mieści się w tych 10 ms.
+- **Świat: zwykła klatka do 10 ms, najgorsze 5% klatek do 13 ms** (`FRAME_BUDGET_MS` i
+  `SPIKE_BUDGET_MS` w `src/render/benchmark.ts`), a w ruchu mniej niż 5% spóźnionych klatek.
+  Przy 60 kl./s klatka ma 16,7 ms; reszta to zapas na kamerkę, głos i przeglądarkę. Test
+  wydajności sprawdza to w siedmiu miejscach o różnych porach i pogodzie i poleca najwyższy
+  preset, który się mieści.
 - **Śledzenie (plan):** MediaPipe Pose (`@mediapipe/tasks-vision` 0.10.35, jak w CutWave)
   w Web Workerze, na procesorze (nie na karcie, która rysuje świat), 15–30 razy na sekundę,
   tylko gdy gracz włączy kamerkę. Pozy są wygładzane i doklejane do szkieletu postaci, więc

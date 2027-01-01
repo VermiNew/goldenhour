@@ -62,10 +62,14 @@ All notable changes to Goldenhour are written here. The format follows
   spot, and legs that bend to keep the feet on the hill's slopes.
 - Faces come alive: blinking (sometimes twice), small eye movements, head and eyes turning towards
   someone to look at.
-- "Test wydajności" (Ustawienia → Grafika → Sprawdź): draws the same views with each preset and then
-  without each costly part (grass, trees, shadows, effects, reflection), shows how many milliseconds each
-  takes on this computer, recommends a preset that leaves room for the webcam body tracking, and copies
-  the results to send. On the first visit a short version runs behind the loading screen and picks the preset.
+- "Test wydajności" (Ustawienia → Grafika → Sprawdź), about five minutes: every preset in seven places,
+  each with its own light (golden hour, afternoon, rain, noon, fog at dawn, overcast, night with lamps),
+  with the usual frame and the worst 5%, the graphics card's own time (where the browser allows it) and the
+  processor's; then what grass, trees, shadows, effects and the pond's reflection cost in every place; then
+  a walk through every place at the screen's own pace, counting late frames. It recommends a preset that
+  leaves room for the webcam body tracking, lists the places from the heaviest, copies the results to send,
+  and can be stopped with Przerwij or Esc. On the first visit a short version runs behind the loading
+  screen and picks the preset.
 - Jumping (`Space`): standing, the knees bend first; running, the jump takes off at once and carries on
   forwards. The legs tuck up in the air and the knees give on landing. Rocketbox has no jump recording,
   so the jump is made from the character's own leg movement.

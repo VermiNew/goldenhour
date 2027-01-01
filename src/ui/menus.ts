@@ -9,7 +9,7 @@
   keyboard use (Tab, arrows, Enter, Esc).
 */
 import { GESTURES, type Gesture } from '../avatar/avatar.ts';
-import { FRAME_BUDGET_MS, PART_LABELS, describe, type BenchmarkResult, type Part } from '../render/benchmark.ts';
+import { FRAME_BUDGET_MS, PART_LABELS, SPIKE_BUDGET_MS, describe, type BenchmarkResult, type Part } from '../render/benchmark.ts';
 import { PRESET_LABELS, type PresetName } from '../settings/graphics.ts';
 import { NAME_LIMIT, cleanName } from '../settings/preferences.ts';
 
@@ -266,33 +266,47 @@ export function createFpsCounter(): { setVisible(on: boolean): void; frame(dt: n
 
 export interface BenchmarkScreen extends Screen {
   /** Shows progress while the test runs. */
-  progress(label: string, fraction: number): void;
+  progress(label: string, fraction: number, secondsLeft: number | null): void;
   /** Shows the results, or the intro again when null. */
   show(result: BenchmarkResult | null): void;
 }
 
+const fmt = (v: number) => `${v.toFixed(1).replace('.', ',')}&nbsp;ms`;
+
 /** "Test wydajności": what it does, progress while it runs, then the numbers and a recommendation. */
-export function createBenchmarkScreen(actions: { run: () => void; apply: (preset: PresetName) => void; close: () => void }): BenchmarkScreen {
+export function createBenchmarkScreen(actions: { run: () => void; cancel: () => void; apply: (preset: PresetName) => void; close: () => void }): BenchmarkScreen {
+  let running = false;
   const screen = makeScreen(
-    'menu menu--settings',
+    'menu menu--settings menu--bench',
     `<div class="menu__panel bench">
       <h2 class="menu__title">Test wydajności</h2>
       <div class="bench__intro">
-        <p class="bench__text">Przez około pół minuty ogród narysuje się w każdej jakości i bez każdej z cięższych części. Zmierzę, ile milisekund Twój komputer naprawdę potrzebuje na jedną klatkę.</p>
-        <p class="bench__text bench__dim">Na czas testu zamknij inne gry i filmy. Obraz może się w tym czasie przycinać.</p>
+        <p class="bench__text">Przez około 5 minut ogród narysuje się w każdej jakości, w siedmiu miejscach, o różnych porach dnia i przy różnej pogodzie: w słońcu, w deszczu, we mgle i nocą przy latarniach. Potem sprawdzę, ile kosztuje każda część obrazu, a na koniec przejdę się po każdym miejscu jak w grze i policzę spóźnione klatki.</p>
+        <p class="bench__text bench__dim">Na czas testu zamknij inne gry i filmy i nie ruszaj myszą. Obraz może się przycinać, to normalne. Test możesz przerwać klawiszem Esc.</p>
         <div class="menu__foot"><button type="button" class="button" data-act="close">Anuluj</button> <button type="button" class="button button--main" data-act="run" data-autofocus>Zacznij test</button></div>
       </div>
       <div class="bench__progress" hidden>
         <p class="bench__text bench__label"></p>
         <div class="bar"><div class="bar__fill"></div></div>
+        <div class="bench__row"><span class="bench__left bench__dim"></span><button type="button" class="button" data-act="cancel">Przerwij</button></div>
       </div>
       <div class="bench__result" hidden>
-        <table class="bench__table"><tbody></tbody></table>
-        <p class="bench__text bench__advice"></p>
+        <div class="bench__scroll">
+          <table class="bench__table bench__table--main">
+            <thead><tr><th>Jakość</th><th>Klatka zwykle</th><th>Najgorsze 5%</th><th>Karta</th><th>Procesor</th><th>W ruchu</th><th></th></tr></thead>
+            <tbody class="bench__presets"></tbody>
+          </table>
+          <h3 class="bench__heading bench__scenes-title"></h3>
+          <table class="bench__table"><tbody class="bench__scenes"></tbody></table>
+          <h3 class="bench__heading bench__parts-title"></h3>
+          <table class="bench__table"><tbody class="bench__parts"></tbody></table>
+          <p class="bench__text bench__advice"></p>
+          <p class="bench__text bench__dim bench__meta"></p>
+        </div>
         <div class="menu__foot"><button type="button" class="button" data-act="copy">Kopiuj wyniki</button> <button type="button" class="button" data-act="close">Zamknij</button> <button type="button" class="button button--main" data-act="apply">Użyj zalecanej</button></div>
       </div>
     </div>`,
-    () => actions.close(),
+    () => (running ? actions.cancel() : actions.close()),
     'Test wydajności',
   );
   const q = <T extends HTMLElement>(sel: string) => screen.root.querySelector<T>(sel)!;
@@ -304,43 +318,78 @@ export function createBenchmarkScreen(actions: { run: () => void; apply: (preset
     b.addEventListener('click', () => {
       const act = b.dataset.act;
       if (act === 'run') actions.run();
-      else if (act === 'close') actions.close();
+      else if (act === 'cancel') {
+        b.disabled = true;
+        b.textContent = 'Przerywam…';
+        actions.cancel();
+      } else if (act === 'close') actions.close();
       else if (act === 'apply' && last) actions.apply(last.recommended);
       else if (act === 'copy' && last) {
         void navigator.clipboard?.writeText(describe(last)).then(() => (b.textContent = 'Skopiowane'));
       }
     });
   }
-  const verdict = (ms: number) => (ms <= FRAME_BUDGET_MS ? 'z zapasem' : ms <= 16.7 ? 'bez zapasu' : 'za ciężko na 60 kl./s');
+  const verdict = (frame: number, worst: number, late: number | null) =>
+    frame <= FRAME_BUDGET_MS && worst <= SPIKE_BUDGET_MS && (late === null || late < 0.05)
+      ? 'z zapasem'
+      : frame <= 16.7 && worst <= 20
+        ? 'bez zapasu'
+        : 'za ciężko';
   return {
     ...screen,
     get isOpen() {
       return screen.isOpen;
     },
-    progress(label, fraction) {
+    progress(label, fraction, left) {
+      if (!running) {
+        running = true;
+        screen.root.classList.add('menu--running');
+        const cancel = q<HTMLButtonElement>('[data-act="cancel"]');
+        cancel.disabled = false;
+        cancel.textContent = 'Przerwij';
+        cancel.focus();
+      }
       intro.hidden = true;
       result.hidden = true;
       prog.hidden = false;
-      q('.bench__label').textContent = `Sprawdzam… ${label}`;
+      q('.bench__label').textContent = label;
       q<HTMLDivElement>('.bar__fill').style.width = `${Math.round(fraction * 100)}%`;
+      q('.bench__left').textContent =
+        left === null ? 'Liczę, ile to potrwa…' : left > 90 ? `Zostało około ${Math.round(left / 60)} min` : `Zostało około ${Math.max(5, Math.round(left / 5) * 5)} s`;
     },
     show(r) {
+      running = false;
+      screen.root.classList.remove('menu--running');
       last = r;
       prog.hidden = true;
       intro.hidden = !!r;
       result.hidden = !r;
-      if (!r) return;
+      if (!r) {
+        q<HTMLButtonElement>('[data-act="run"]').focus();
+        return;
+      }
       const rows: string[] = [];
-      for (const [name, ms] of Object.entries(r.presets)) {
-        rows.push(`<tr><th>${PRESET_LABELS[name as PresetName]}</th><td>${ms.toFixed(1).replace('.', ',')}&nbsp;ms</td><td>${verdict(ms)}</td></tr>`);
+      for (const [name, p] of Object.entries(r.presets)) {
+        const walk = p.walk ? `${Math.round(p.walk.fps)} kl./s${p.walk.late > 0.005 ? `, ${(p.walk.late * 100).toFixed(0)}% spóźn.` : ''}` : '—';
+        rows.push(
+          `<tr${name === r.recommended ? ' class="bench__best"' : ''}><th>${PRESET_LABELS[name as PresetName]}</th><td>${fmt(p.frame.median)}</td><td>${fmt(p.frame.worst)}</td><td>${p.gpu ? fmt(p.gpu.median) : '—'}</td><td>${fmt(p.cpu.median)}</td><td>${walk}</td><td class="bench__verdict">${verdict(p.frame.median, p.frame.worst, p.walk?.late ?? null)}</td></tr>`,
+        );
       }
-      const parts = Object.entries(r.parts);
-      if (parts.length) {
-        rows.push(`<tr class="bench__sub"><th colspan="3">Ile kosztuje każda część (${PRESET_LABELS[r.partsOf]})</th></tr>`);
-        for (const [part, ms] of parts) rows.push(`<tr><th>${PART_LABELS[part as Part]}</th><td>${ms.toFixed(1).replace('.', ',')}&nbsp;ms</td><td></td></tr>`);
-      }
-      q('.bench__table tbody').innerHTML = rows.join('');
-      q('.bench__advice').textContent = `Zalecam: ${PRESET_LABELS[r.recommended]}. Tak ogród zostawia zapas na kamerę, głos i przeglądarkę (do ${FRAME_BUDGET_MS} ms z 16,7 ms na klatkę). Karta: ${r.gpu}, obraz ${r.resolution}.`;
+      q('.bench__presets').innerHTML = rows.join('');
+      const broken = r.presets[r.partsOf];
+      const sceneRows = broken
+        ? r.scenes
+            .map((label, i) => ({ label, v: broken.scenes[i] ?? 0 }))
+            .sort((a, b) => b.v - a.v)
+            .map(({ label, v }) => `<tr><th>${label}</th><td>${fmt(v)}</td></tr>`)
+        : [];
+      q('.bench__scenes-title').textContent = sceneRows.length > 1 ? `Miejsca od najcięższego (${PRESET_LABELS[r.partsOf]})` : '';
+      q('.bench__scenes').innerHTML = sceneRows.length > 1 ? sceneRows.join('') : '';
+      const parts = Object.entries(r.parts).sort((a, b) => b[1] - a[1]);
+      q('.bench__parts-title').textContent = parts.length ? `Ile kosztuje każda część (${PRESET_LABELS[r.partsOf]})` : '';
+      q('.bench__parts').innerHTML = parts.map(([part, v]) => `<tr><th>${PART_LABELS[part as Part]}</th><td>${fmt(v)}</td></tr>`).join('');
+      q('.bench__advice').textContent = `Zalecam: ${PRESET_LABELS[r.recommended]}. Tak ogród zostawia zapas na kamerę, głos i przeglądarkę: zwykła klatka do ${FRAME_BUDGET_MS} ms, najgorsze do ${SPIKE_BUDGET_MS} ms z 16,7 ms, które ma klatka przy 60 kl./s.`;
+      q('.bench__meta').textContent = `Karta: ${r.gpu}. Obraz ${r.resolution}, ekran ${r.refreshHz} Hz.${Object.values(r.presets).some(p => p.gpu) ? '' : ' Ta przeglądarka nie pozwala zmierzyć czasu samej karty.'}`;
       q<HTMLButtonElement>('[data-act="apply"]').focus();
     },
   };

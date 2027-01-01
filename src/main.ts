@@ -28,7 +28,7 @@ import { PRESETS, loadGraphics, presetSettings, saveGraphics, type GraphicsSetti
 import { createCharacterPicker } from './ui/character-picker.ts';
 import { createSkyPanel, type WeatherName } from './ui/sky-panel.ts';
 import { createBenchmarkScreen, createControlsScreen, createFpsCounter, createGestureMenu, createPauseMenu, createStartScreen } from './ui/menus.ts';
-import { runBenchmark, type BenchmarkHooks, type Part } from './render/benchmark.ts';
+import { BenchmarkCancelled, runBenchmark, type BenchmarkHooks, type Part } from './render/benchmark.ts';
 import { createSettingsScreen } from './ui/settings-screen.ts';
 import { loadControls, loadInterface, loadName, saveControls, saveInterface, saveName, type InterfaceSettings } from './settings/preferences.ts';
 import { createNameTags } from './ui/nametags.ts';
@@ -528,8 +528,10 @@ async function start(): Promise<void> {
   // ---------------------------------------------------------------- Performance test
 
   const gl = renderer.getContext() as WebGL2RenderingContext;
-  const TEST_VIEWS = [SHOTS[0]!, SHOTS[3]!, SHOTS[6]!];
   const onePixel = new Uint8Array(4);
+  let benchFrame = 0;
+  let before: { hour: number; weather: WeatherName; wetness: number } | null = null;
+  const lookYaw = new THREE.Euler();
   const hooks: BenchmarkHooks = {
     gl,
     sync() {
@@ -537,21 +539,55 @@ async function start(): Promise<void> {
       renderer.setRenderTarget(null);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel);
     },
-    views: TEST_VIEWS.length,
-    setView(i) {
-      const [x, z, yaw, pitch] = TEST_VIEWS[i]!;
-      camera.position.set(x, heightAt(x, z) + 1.62, z);
-      camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
-      camera.updateMatrixWorld();
+    async prepare() {
+      await sky.preloadAll();
     },
-    drawFrame() {
+    setScene(testScene, walked, light) {
+      if (!before) before = { hour: sky.time, weather: weatherName, wetness };
+      if (light) {
+        sky.setTime(testScene.hour, true);
+        sky.setWeather(WEATHERS[testScene.weather], true);
+        wetness = WEATHERS[testScene.weather].rain;
+      }
+      const [sx, sz, yaw, pitch] = SHOTS[testScene.view]!;
+      // Camera yaw 0 looks towards -z.
+      const fx = -Math.sin(yaw);
+      const fz = -Math.cos(yaw);
+      const x = sx + fx * walked;
+      const z = sz + fz * walked;
+      camera.position.set(x, heightAt(x, z) + 1.62, z);
+      camera.quaternion.setFromEuler(lookYaw.set(pitch, yaw, 0, 'YXZ'));
+      camera.updateMatrixWorld();
+      // Your character a few steps ahead, walking the same way, as in the game.
+      const ax = x + fx * 3.2;
+      const az = z + fz * 3.2;
+      avatar.root.position.set(ax, heightAt(ax, az), az);
+      avatar.root.rotation.y = yaw + Math.PI;
+      avatar.root.updateMatrixWorld(true);
+      // Not standing in the pond: there the character stays out of the picture.
+      avatar.root.visible = pondDistance(ax, az) >= 0.35;
+      avatar.setSpeed(walked > 0 ? 1.3 : 0);
+    },
+    restore() {
+      if (before) {
+        sky.setTime(before.hour, true);
+        sky.setWeather(WEATHERS[before.weather], true);
+        wetness = before.wetness;
+        before = null;
+      }
+      avatar.root.visible = true;
+      avatar.setSpeed(0);
+    },
+    drawFrame(dt) {
       renderer.info.reset();
+      // As in the game: below Ultra the sun's shadows are redrawn every other frame.
+      benchFrame++;
       renderer.shadowMap.autoUpdate = false;
-      renderer.shadowMap.needsUpdate = true;
-      time += 1 / 60;
-      updateWorld(1 / 60);
+      renderer.shadowMap.needsUpdate = settings.preset === 'ultra' || benchFrame % 2 === 0;
+      time += dt;
+      updateWorld(dt);
       if (plainRender) renderer.render(scene, camera);
-      else pipeline.render(1 / 60);
+      else pipeline.render(dt);
     },
     // During the test settings are tried, not saved.
     applySettings: next => applySettings(next, false),
@@ -566,22 +602,35 @@ async function start(): Promise<void> {
       }
     },
     nextFrame,
-    progress: (label, fraction) => benchProgress(label, fraction),
+    progress: (label, fraction, left) => benchProgress(label, fraction, left),
+    cancelled: () => benchCancel,
   };
-  let benchProgress = (label: string, fraction: number) => bench.progress(label, fraction);
+  let benchCancel = false;
+  let benchProgress = (label: string, fraction: number, left: number | null) => bench.progress(label, fraction, left);
   const runTest = async (quick: boolean) => {
     benchmarking = true;
-    const before = settings;
+    benchCancel = false;
+    const previous = settings;
     try {
-      return await runBenchmark(hooks, before, { quick });
+      return await runBenchmark(hooks, previous, { quick, short: params.has('bench-short') });
     } finally {
-      applySettings(before, false);
+      applySettings(previous, false);
       benchmarking = false;
     }
   };
   const bench = createBenchmarkScreen({
     run: () => {
-      void runTest(false).then(result => bench.show(result));
+      runTest(false).then(
+        result => bench.show(result),
+        err => {
+          // Przerwij: back to the start of the test screen.
+          if (!(err instanceof BenchmarkCancelled)) console.error(err);
+          bench.show(null);
+        },
+      );
+    },
+    cancel: () => {
+      benchCancel = true;
     },
     apply: preset => {
       applySettings({ ...presetSettings(preset), bloom: settings.bloom, fov: settings.fov, fpsLimit: settings.fpsLimit });
@@ -644,10 +693,10 @@ async function start(): Promise<void> {
   // still behind the loading screen). Friends with laptops never have to open the settings.
   const firstVisit = !readStored('goldenhour.graphics') && !params.has('preset') && !navigator.webdriver;
   if (firstVisit) {
-    benchProgress = label => progress.setLabel(`Dobieram jakość grafiki do komputera (${label})`);
+    benchProgress = () => progress.setLabel('Dobieram jakość grafiki do komputera');
     const result = await runTest(true);
     applySettings({ ...presetSettings(result.recommended), bloom: settings.bloom, fov: settings.fov });
-    benchProgress = (label, fraction) => bench.progress(label, fraction);
+    benchProgress = (label, fraction, left) => bench.progress(label, fraction, left);
   }
   loading.done();
 

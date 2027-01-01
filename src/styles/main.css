@@ -1087,7 +1087,72 @@ body {
 
 /* Test wydajności. */
 .bench {
-  width: min(640px, 100%);
+  width: min(960px, 100%);
+}
+
+/* While the test runs: a small panel at the bottom, so the garden being measured shows. */
+.menu--bench.menu--running {
+  align-items: flex-end;
+  background: none;
+}
+
+.menu--running .bench {
+  width: min(620px, 100%);
+  gap: 12px;
+  padding: 20px 24px;
+}
+
+.menu--running .menu__title {
+  font-size: 20px;
+}
+
+.bench__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.bench__result {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.bench__scroll {
+  overflow-y: auto;
+  padding-right: 8px;
+  max-height: calc(100vh - 260px);
+}
+
+.bench__heading {
+  margin: 24px 0 8px;
+  color: var(--honey);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.bench__heading:empty {
+  display: none;
+}
+
+.bench__table--main thead th {
+  color: var(--dim);
+  font-size: 13px;
+  padding-bottom: 6px;
+}
+
+.bench__best th,
+.bench__best td {
+  color: var(--honey);
+}
+
+.bench__verdict {
+  font-family: inherit !important;
 }
 
 .bench__text {

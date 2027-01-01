@@ -477,14 +477,20 @@ export async function createSky(renderer: THREE.WebGLRenderer, initialTime = DEF
     },
     setTime(hours, immediately = false) {
       targetTime = ((hours % 24) + 24) % 24;
-      if (immediately) time = targetTime;
+      if (immediately) {
+        time = targetTime;
+        envCooldown = 0;
+      }
       const { a, b } = around(targetTime);
       void load(a.sky);
       void load(b.sky);
     },
     setWeather(next, immediately = false) {
       Object.assign(targetWeather, next);
-      if (immediately) Object.assign(weather, targetWeather);
+      if (immediately) {
+        Object.assign(weather, targetWeather);
+        envCooldown = 0;
+      }
     },
     update(dt, camera) {
       // Time glides to a newly chosen hour along the shorter way round the clock.
