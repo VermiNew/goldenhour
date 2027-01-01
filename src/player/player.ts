@@ -10,10 +10,13 @@
     turns towards where it walks over a fraction of a second.
   - Trees, lampposts and the pond block the way (simple circles and the pond's
     shape); the camera never dips below the ground.
+  - E near a bench: the character walks to the seat, turns and sits down (the
+    recording carries it back onto the seat). E or any walking key stands up.
+    Q waves.
 */
 import * as THREE from 'three';
 import type { Avatar } from '../avatar/avatar.ts';
-import { TERRAIN_SIZE } from '../world/layout.ts';
+import { TERRAIN_SIZE, type Seat } from '../world/layout.ts';
 import { heightAt } from '../world/terrain.ts';
 
 export interface Collider {
@@ -37,6 +40,9 @@ export interface Player {
   dispose(): void;
 }
 
+/** What the player can do right now, for the on-screen prompt; null when nothing. */
+export type Prompt = 'sit' | 'stand' | null;
+
 const WALK = 1.35;
 const STROLL = 0.8;
 const RUN = 3.1;
@@ -49,6 +55,8 @@ export function createPlayer(
   avatar: Avatar,
   colliders: Collider[],
   blocked: (x: number, z: number) => boolean,
+  seats: Seat[] = [],
+  onPrompt: (prompt: Prompt) => void = () => undefined,
 ): Player {
   let current = avatar;
   let yaw = 0; // camera yaw; 0 looks towards -z
@@ -62,6 +70,13 @@ export function createPlayer(
   let dragging = false;
   let capsLock = false;
   let enabled = true;
+  /** Walking to a seat by itself, then turning to sit. */
+  let approach: { seat: Seat; start: THREE.Vector3 } | null = null;
+  let seat: Seat | null = null;
+  let seatLift = 0;
+  let lastPrompt: Prompt = null;
+  let interact = false;
+  let standRequest = false;
   let portrait = false;
   let portraitT = 0;
 
@@ -72,6 +87,12 @@ export function createPlayer(
     if (MOVE_KEYS.includes(e.code)) {
       keys.add(e.code);
       e.preventDefault();
+      if (current.posture === 'seated' && !e.code.startsWith('Shift') && !e.code.startsWith('Control')) standRequest = true;
+      approach = null;
+    } else if (e.code === 'KeyE' && !e.repeat) {
+      interact = true;
+    } else if (e.code === 'KeyQ' && !e.repeat) {
+      current.wave();
     } else if (e.code === 'KeyV' && !e.repeat) {
       firstPerson = !firstPerson;
       current.setHeadVisible(!firstPerson);
@@ -120,6 +141,20 @@ export function createPlayer(
   const smoothTarget = new THREE.Vector3();
   const offset = new THREE.Vector3();
   const eye = new THREE.Vector3();
+  const rootMotion = new THREE.Vector3();
+  let approachDone = false;
+  const nearestSeat = (): Seat | null => {
+    let best: Seat | null = null;
+    let bestD = 1.7;
+    for (const candidate of seats) {
+      const d = Math.hypot(candidate.x - position.x, candidate.z - position.z);
+      if (d < bestD) {
+        bestD = d;
+        best = candidate;
+      }
+    }
+    return best;
+  };
   const portraitEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   const portraitQuat = new THREE.Quaternion();
   const portraitPos = new THREE.Vector3();
@@ -188,10 +223,79 @@ export function createPlayer(
       if (keys.has('KeyS') || keys.has('ArrowDown')) wish.sub(forward);
       if (keys.has('KeyD') || keys.has('ArrowRight')) wish.add(right);
       if (keys.has('KeyA') || keys.has('ArrowLeft')) wish.sub(right);
+      // Sitting: E near a free seat walks there; E or a walking key stands up.
+      const nearSeat = current.posture === 'stand' && !approach ? nearestSeat() : null;
+      if (interact) {
+        if (current.posture === 'seated') standRequest = true;
+        else if (nearSeat) {
+          const off = current.sitOffset.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, nearSeat.facing);
+          approach = { seat: nearSeat, start: new THREE.Vector3(nearSeat.x - off.x, 0, nearSeat.z - off.z) };
+        }
+        interact = false;
+      }
+      if (standRequest && current.posture === 'seated') {
+        void current.standUp().then(() => {
+          seat = null;
+        });
+      }
+      standRequest = false;
+      const prompt: Prompt = current.posture === 'seated' ? 'stand' : nearSeat ? 'sit' : null;
+      if (prompt !== lastPrompt) onPrompt((lastPrompt = prompt));
+
+      if (current.posture !== 'stand') {
+        // The recordings move the character: follow their root motion, in the character's own frame.
+        current.takeRootMotion(rootMotion).applyAxisAngle(THREE.Object3D.DEFAULT_UP, facing);
+        position.add(rootMotion);
+        velocity.set(0, 0, 0);
+        const target = seat ? heightAt(seat.baseX, seat.baseZ) - 0.01 + seat.height + 0.16 - current.seatedHipHeight : 0;
+        seatLift += ((current.posture === 'seated' || approachDone ? 1 : 0) - seatLift) * (1 - Math.exp(-dt * 3));
+        current.root.position.set(position.x, THREE.MathUtils.lerp(heightAt(position.x, position.z), target, seatLift), position.z);
+        current.root.rotation.y = facing;
+        current.root.updateMatrixWorld(true);
+        current.setSpeed(0);
+        current.update(dt);
+        current.root.updateMatrixWorld(true);
+        placeCamera(dt);
+        return;
+      }
+      approachDone = false;
+      if (seatLift > 0.001) seatLift += (0 - seatLift) * (1 - Math.exp(-dt * 6));
+
+      if (approach) {
+        const to = approach.start.clone().sub(position);
+        to.y = 0;
+        const d = to.length();
+        if (d < 0.06) {
+          // There: turn to face away from the bench, then sit.
+          position.set(approach.start.x, 0, approach.start.z);
+          let turnBy = ((approach.seat.facing - facing + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+          facing += THREE.MathUtils.clamp(turnBy, -5 * dt, 5 * dt);
+          turnBy = ((approach.seat.facing - facing + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+          velocity.set(0, 0, 0);
+          if (Math.abs(turnBy) < 0.04) {
+            facing = approach.seat.facing;
+            seat = approach.seat;
+            approach = null;
+            approachDone = true;
+            void current.sit();
+          }
+          current.root.position.set(position.x, heightAt(position.x, position.z), position.z);
+          current.root.rotation.y = facing;
+          current.root.updateMatrixWorld(true);
+          current.setSpeed(0);
+          current.update(dt);
+          current.root.updateMatrixWorld(true);
+          placeCamera(dt);
+          return;
+        }
+        // Walk there, slowing for the last steps.
+        wish.copy(to).normalize().multiplyScalar(Math.min(WALK, 0.4 + d * 1.4));
+      }
+
       const slow = keys.has('ControlLeft') || keys.has('ControlRight') || capsLock;
       const fast = keys.has('ShiftLeft') || keys.has('ShiftRight');
       const top = fast ? RUN : slow ? STROLL : WALK;
-      if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(top);
+      if (!approach && wish.lengthSq() > 0) wish.normalize().multiplyScalar(top);
       // People take about half a second to get going and a bit less to stop.
       const rate = wish.lengthSq() > velocity.lengthSq() ? 4.5 : 6;
       velocity.lerp(wish, 1 - Math.exp(-dt * rate));

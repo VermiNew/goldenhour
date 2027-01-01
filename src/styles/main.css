@@ -119,6 +119,37 @@ body {
   background: var(--ink-3);
 }
 
+/* What you can do right here (sit down, stand up). */
+.prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  translate: -50% 0;
+  padding: 10px 16px;
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 18px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fade);
+  z-index: 5;
+}
+
+.prompt[data-shown] {
+  opacity: 1;
+}
+
+.prompt kbd {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: var(--ink);
+  padding: 2px 8px;
+  margin-right: 6px;
+  border-radius: 4px;
+  background: var(--honey);
+}
+
 /* Quality notice when switching presets with 1–4. */
 .quality {
   position: fixed;
@@ -141,6 +172,7 @@ body {
   .loading,
   .loading__fill,
   .hint,
+  .prompt,
   .quality {
     transition: none;
   }

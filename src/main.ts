@@ -19,7 +19,7 @@ import './styles/main.css';
 import * as THREE from 'three';
 import { loadAvatar, loadCatalog, type ClothesColours } from './avatar/avatar.ts';
 import { createWalkCamera } from './camera/walk-camera.ts';
-import { createPlayer, type Collider } from './player/player.ts';
+import { createPlayer, type Collider, type Prompt } from './player/player.ts';
 import { Progress } from './core/progress.ts';
 import { createPipeline, createRenderer } from './render/pipeline.ts';
 import { PRESET_LABELS, PRESETS, loadGraphics, presetSettings, saveGraphics, type GraphicsSettings, type PresetName } from './settings/graphics.ts';
@@ -28,7 +28,7 @@ import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
 import { createGrass } from './world/grass.ts';
-import { SPAWN, placements, pondDistance, trees } from './world/layout.ts';
+import { SPAWN, placements, pondDistance, seats, trees } from './world/layout.ts';
 import { createProps } from './world/props.ts';
 import { createSky } from './world/sky.ts';
 import { SUN_COLOR, SUN_INTENSITY, createSunlight } from './world/sunlight.ts';
@@ -131,7 +131,19 @@ async function start(): Promise<void> {
       .filter(p => ['street_lamp_01', 'boulder_01', 'tree_stump_01', 'stone_fire_pit', 'concrete_cat_statue', 'planter_box_01', 'potted_plant_01'].includes(p.model))
       .map(p => ({ x: p.x, z: p.z, r: p.model === 'street_lamp_01' ? 0.18 : p.model === 'boulder_01' ? 1.1 * p.scale : 0.45 * p.scale })),
   ];
-  const player = createPlayer(camera, canvas, avatar, colliders, (x, z) => pondDistance(x, z) < 0.35);
+  const prompt = document.createElement('div');
+  prompt.className = 'prompt';
+  prompt.setAttribute('aria-live', 'polite');
+  document.body.append(prompt);
+  const PROMPTS: Record<Exclude<Prompt, null>, string> = {
+    sit: '<kbd>E</kbd> usiądź',
+    stand: '<kbd>E</kbd> wstań',
+  };
+  const showPrompt = (p: Prompt) => {
+    if (p) prompt.innerHTML = PROMPTS[p];
+    prompt.toggleAttribute('data-shown', p !== null);
+  };
+  const player = createPlayer(camera, canvas, avatar, colliders, (x, z) => pondDistance(x, z) < 0.35, seats(), showPrompt);
   const forcedSpeed = params.has('speed') ? Number(params.get('speed')) : null;
   if (params.has('eyes-closed')) avatar.holdEyesClosed(true);
   if (params.has('top') || params.has('bottom')) {
@@ -288,7 +300,7 @@ async function start(): Promise<void> {
   };
   requestAnimationFrame(frame);
 
-  (window as unknown as { goldenhour: unknown }).goldenhour = { ready: true, renderer, scene, camera, get avatar() { return avatar; } };
+  (window as unknown as { goldenhour: unknown }).goldenhour = { ready: true, renderer, scene, camera, player, get avatar() { return avatar; } };
 }
 
 function readClothes(): Record<string, ClothesColours> {
@@ -325,7 +337,7 @@ function showHint(): void {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.innerHTML =
-    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · <kbd>C</kbd> postać · przytrzymaj mysz, żeby się rozejrzeć · <kbd>Shift</kbd> bieg · <kbd>Ctrl</kbd> spacer · <kbd>V</kbd> widok z oczu · kółko myszy: odległość · <kbd>1</kbd>–<kbd>4</kbd> jakość grafiki';
+    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · <kbd>C</kbd> postać · przytrzymaj mysz, żeby się rozejrzeć · <kbd>Shift</kbd> bieg · <kbd>Ctrl</kbd> spacer · <kbd>Q</kbd> pomachaj · <kbd>V</kbd> widok z oczu · kółko myszy: odległość · <kbd>1</kbd>–<kbd>4</kbd> jakość grafiki';
   document.body.append(hint);
   window.setTimeout(() => (hint.dataset.hidden = ''), 9000);
   window.setTimeout(() => hint.remove(), 11000);

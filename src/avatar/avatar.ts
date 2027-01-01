@@ -88,6 +88,20 @@ export interface Avatar {
   lookAt(target: THREE.Vector3 | null): void;
   /** Keeps the eyes closed (tests); normally the character blinks by itself. */
   holdEyesClosed(closed: boolean): void;
+  /** Sits down (the recording carries the hips back onto the seat); resolves when seated. */
+  sit(): Promise<void>;
+  /** Stands up from sitting; resolves when standing. */
+  standUp(): Promise<void>;
+  /** 'stand' (walking or standing), 'sitting' (going down or up) or 'seated'. */
+  readonly posture: 'stand' | 'sitting' | 'seated';
+  /** Where the sitting recordings end, relative to where they start, in the character's own frame. */
+  readonly sitOffset: THREE.Vector3;
+  /** Height of the hips above the seat surface it was recorded on, for placing seats. */
+  readonly seatedHipHeight: number;
+  /** Movement the recordings carried the character through since the last call, in its own frame. */
+  takeRootMotion(out: THREE.Vector3): THREE.Vector3;
+  /** Waves, with the upper body only (walking goes on). */
+  wave(): void;
   /** Recolours the clothes; folds, seams and patterns stay. */
   setClothes(colours: ClothesColours): void;
   readonly clothes: ClothesColours;
@@ -153,6 +167,8 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
   const restHipY = hips.position.y;
   const mixer = new THREE.AnimationMixer(body);
   const actions = new Map<string, THREE.AnimationAction>();
+  const rootMotion = new Map<string, { times: number[]; xz: number[] }>();
+  let seatedHipY = restHipY * 0.66;
   for (const source of moves.animations) {
     const recordedHipY = firstHipY(source);
     const tracks: THREE.KeyframeTrack[] = [];
@@ -168,6 +184,22 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
         tracks.push(track);
       }
     }
+    // Sitting down and standing up travel: that travel becomes root motion (the game moves the
+    // whole character along it), so the hips are never left behind when the recording ends.
+    if (source.name === 'sit_down' || source.name === 'stand_up') {
+      const hipTrack = tracks.find(t => t.name === 'Bip01.position');
+      if (hipTrack) {
+        const times = Array.from(hipTrack.times);
+        const xz: number[] = [];
+        for (let i = 0; i < times.length; i++) {
+          xz.push(hipTrack.values[i * 3]! - hipTrack.values[0]!, hipTrack.values[i * 3 + 2]! - hipTrack.values[2]!);
+          hipTrack.values[i * 3] = hipTrack.values[0]!;
+          hipTrack.values[i * 3 + 2] = hipTrack.values[2]!;
+        }
+        rootMotion.set(source.name, { times, xz });
+      }
+    }
+    if (source.name === 'sit') seatedHipY = tracks.find(t => t.name === 'Bip01.position')?.values[1] ?? seatedHipY;
     const clip = new THREE.AnimationClip(source.name, source.duration, tracks);
     const action = mixer.clipAction(clip);
     action.setLoop(info[source.name]?.loop === false ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
@@ -179,6 +211,15 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
     if (!a) throw new Error(`${entry.id}: movement ${name} missing`);
     return a;
   };
+
+  // Waving uses only the bones from the waist up, so it can play while walking.
+  const upper = /Spine|Neck|Head|Clavicle|UpperArm|Forearm|Hand|Finger/;
+  const waveSource = action('wave').getClip();
+  const waveAction = mixer.clipAction(
+    new THREE.AnimationClip('wave_upper', waveSource.duration, waveSource.tracks.filter(t => upper.test(t.name))),
+  );
+  waveAction.setLoop(THREE.LoopOnce, 1);
+  waveAction.clampWhenFinished = true;
 
   // Where in each walking recording the left foot is farthest forward: the shared step phase starts there.
   const phaseOffset = new Map<string, number>();
@@ -217,13 +258,79 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
 
   const gaitSpeeds = GAITS.map(g => info[g]?.speed ?? 1);
 
+  // Layers over walking: sitting down, seated, standing up, and the wave on the upper body.
+  type Posture = 'stand' | 'sitting' | 'seated';
+  let posture: Posture = 'stand';
+  let standWeight = 1;
+  const sitDown = action('sit_down');
+  const seated = action('sit');
+  const standUpAction = action('stand_up');
+  const oneShots = [sitDown, seated, standUpAction];
+  const weights = new Map<THREE.AnimationAction, { now: number; target: number }>(oneShots.map(a => [a, { now: 0, target: 0 }]));
+  let waving = 0;
+  let waveTarget = 0;
+  let running: { action: THREE.AnimationAction; motion: { times: number[]; xz: number[] } | undefined; last: THREE.Vector2; done: () => void } | null = null;
+  const pendingMotion = new THREE.Vector3();
+  const sampleMotion = (m: { times: number[]; xz: number[] }, t: number, out: THREE.Vector2) => {
+    const { times, xz } = m;
+    if (t <= times[0]!) return out.set(xz[0]!, xz[1]!);
+    for (let i = 1; i < times.length; i++) {
+      if (t <= times[i]!) {
+        const k = (t - times[i - 1]!) / (times[i]! - times[i - 1]!);
+        return out.set(THREE.MathUtils.lerp(xz[(i - 1) * 2]!, xz[i * 2]!, k), THREE.MathUtils.lerp(xz[(i - 1) * 2 + 1]!, xz[i * 2 + 1]!, k));
+      }
+    }
+    return out.set(xz[xz.length - 2]!, xz[xz.length - 1]!);
+  };
+  const motionNow = new THREE.Vector2();
+  const playOnce = (a: THREE.AnimationAction, name: string) =>
+    new Promise<void>(resolve => {
+      for (const other of oneShots) weights.get(other)!.target = other === a ? 1 : 0;
+      a.reset();
+      a.setLoop(THREE.LoopOnce, 1);
+      a.clampWhenFinished = true;
+      a.play();
+      running = { action: a, motion: rootMotion.get(name), last: new THREE.Vector2(), done: resolve };
+    });
+  const endSit = rootMotion.get('sit_down');
+  const sitOffset = new THREE.Vector3(endSit ? endSit.xz[endSit.xz.length - 2]! : 0, 0, endSit ? endSit.xz[endSit.xz.length - 1]! : -0.45);
+
   return {
     entry,
     root,
     head,
     eyeHeight,
+    get posture() {
+      return posture;
+    },
+    sitOffset,
+    seatedHipHeight: seatedHipY,
     setSpeed(s) {
-      speed = Math.max(0, s);
+      speed = posture === 'stand' ? Math.max(0, s) : 0;
+    },
+    async sit() {
+      if (posture !== 'stand') return;
+      posture = 'sitting';
+      await playOnce(sitDown, 'sit_down');
+      seated.reset().play();
+      for (const other of oneShots) weights.get(other)!.target = other === seated ? 1 : 0;
+      posture = 'seated';
+    },
+    async standUp() {
+      if (posture !== 'seated') return;
+      posture = 'sitting';
+      await playOnce(standUpAction, 'stand_up');
+      for (const other of oneShots) weights.get(other)!.target = 0;
+      posture = 'stand';
+    },
+    takeRootMotion(out) {
+      out.copy(pendingMotion);
+      pendingMotion.set(0, 0, 0);
+      return out;
+    },
+    wave() {
+      waveAction.reset().play();
+      waveTarget = 1;
     },
     setHeadVisible(visible) {
       head.scale.setScalar(visible ? 1 : 0.001);
@@ -262,14 +369,41 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
       // Below the slowest recording, keep its stride and slow the steps down.
       phase = (phase + (Math.max(v, 0.15 * moving) * dt) / stride) % 1;
 
-      idle.setEffectiveWeight(1 - moving);
+      // Standing and walking fade out while sitting; each sitting layer fades in its own time.
+      standWeight += ((posture === 'stand' && !running ? 1 : 0) - standWeight) * (1 - Math.exp(-dt * 8));
+      for (const [a, w] of weights) {
+        w.now += (w.target - w.now) * (1 - Math.exp(-dt * 9));
+        a.setEffectiveWeight(w.now);
+        if (w.now < 0.001 && w.target === 0 && a.isRunning()) a.stop();
+      }
+      idle.setEffectiveWeight((1 - moving) * standWeight);
       GAITS.forEach((gait, i) => {
         const a = action(gait);
         const w = i === lo ? 1 - t : i === hi ? t : 0;
-        a.setEffectiveWeight(w * moving);
+        a.setEffectiveWeight(w * moving * standWeight);
         a.time = ((phase + phaseOffset.get(gait)!) % 1) * a.getClip().duration;
       });
+      // The wave: weighted high so it wins over walking on the upper body, faded in and out.
+      if (waveAction.isRunning() && waveAction.time > waveAction.getClip().duration - 0.6) waveTarget = 0;
+      waving += (waveTarget - waving) * (1 - Math.exp(-dt * 6));
+      waveAction.setEffectiveWeight(waving * 6);
+      if (!waveAction.isRunning() && waving < 0.01) waveTarget = 0;
       mixer.update(dt);
+
+      // Root motion of the running one-shot (sitting down, standing up).
+      if (running) {
+        const r = running;
+        if (r.motion) {
+          sampleMotion(r.motion, r.action.time, motionNow);
+          pendingMotion.x += motionNow.x - r.last.x;
+          pendingMotion.z += motionNow.y - r.last.y;
+          r.last.copy(motionNow);
+        }
+        if (!r.action.isRunning() || r.action.time >= r.action.getClip().duration - 1e-3) {
+          running = null;
+          r.done();
+        }
+      }
       face.update(dt, moving);
     },
     dispose() {

@@ -338,3 +338,37 @@ export function trees(): TreeSpot[] {
   }
   return spots;
 }
+
+// ---------------------------------------------------------------- Seats
+
+export interface Seat {
+  /** Where the sitter's hips end up, on the ground plan. */
+  x: number;
+  z: number;
+  /** Direction the sitter faces (0 = +z), like a placement's yaw. */
+  facing: number;
+  /** Height of the seat surface above the ground the bench stands on. */
+  height: number;
+  /** The spot whose ground height the bench stands on. */
+  baseX: number;
+  baseZ: number;
+}
+
+/**
+  Places to sit: two on every bench (the two-seat bench from the kit, see
+  KIT_PARTS in props.ts: seat top 0.45 m, backrest at the back edge).
+*/
+export function seats(): Seat[] {
+  const list: Seat[] = [];
+  for (const p of placements()) {
+    if (p.model !== 'modular_street_seating') continue;
+    const c = Math.cos(p.yaw);
+    const s = Math.sin(p.yaw);
+    for (const lx of [-0.45, 0.45]) {
+      // Hips about 10 cm in front of the backrest (at -0.3), so the back can lean on it.
+      const lz = -0.2;
+      list.push({ x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, facing: p.yaw, height: 0.45, baseX: p.x, baseZ: p.z });
+    }
+  }
+  return list;
+}

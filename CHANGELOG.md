@@ -40,6 +40,9 @@ All notable changes to Goldenhour are written here. The format follows
 - Clothing colours: "Góra" and "Dół" in the picker recolour the character's top and trousers or
   skirt while folds, seams and patterns stay. `npm run avatars` finds the clothes on each character by
   itself (colour groups, the skin of the hands, height on the body) and ships a small mask.
+- Sitting on benches: `E` near a bench walks to the seat, turns and sits down with the motion-captured
+  movement (the recording carries the hips back onto the seat); `E` or a walking key stands up. `Q` waves
+  with the upper body, also while walking or sitting.
 - Faces come alive: blinking (sometimes twice), small eye movements, head and eyes turning towards
   someone to look at.
 
