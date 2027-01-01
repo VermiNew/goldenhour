@@ -14,6 +14,10 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5180,
     strictPort: true,
+    // Rooms during development: run `npm run server` alongside (it needs a build once: npm run build).
+    proxy: {
+      '/ws': { target: 'ws://127.0.0.1:6610', ws: true },
+    },
   },
   preview: {
     host: '0.0.0.0',

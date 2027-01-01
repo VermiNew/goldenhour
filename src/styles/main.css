@@ -667,6 +667,8 @@ body {
 .menu__panel {
   width: min(620px, 100%);
   max-height: 100%;
+  /* On a short window (a laptop with the browser's bars) the panel scrolls instead of being cut off. */
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -724,7 +726,10 @@ body {
 .start {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /* Centred, but never cut off at the top on a short window: it scrolls instead. */
+  justify-content: safe center;
+  max-height: 100%;
+  overflow-y: auto;
   gap: 16px;
   width: min(460px, 100%);
   padding: 48px 56px;
@@ -1235,4 +1240,187 @@ body {
   white-space: nowrap;
   opacity: 0;
   will-change: transform;
+}
+
+/* Together: the "Razem" part of the start screen. */
+.together {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.together__title {
+  margin: 4px 0 2px;
+  color: var(--honey);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.together__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.together__empty,
+.together__busy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.room {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+
+.room__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room__count {
+  flex: none;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* A read-only link with its copy button. */
+.linkrow {
+  display: flex;
+  gap: 8px;
+}
+
+.linkrow__input {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+}
+
+/* The people in the room: left, halfway down, out of the way. */
+.people {
+  position: fixed;
+  left: 16px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 220px;
+  padding: 12px 14px;
+  border-radius: var(--radius-panel);
+  background: rgb(23 19 15 / 55%);
+  color: var(--text);
+  z-index: 4;
+}
+
+.people__title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.people__title span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people__count {
+  flex: none;
+  font-weight: 400;
+}
+
+.people__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.people__badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  color: var(--honey);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.people__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people__tag {
+  flex: none;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+/* Short notes at the top ("Ania przychodzi do ogrodu"). */
+.toasts {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 8px 16px;
+  border-radius: var(--radius-control);
+  background: rgb(23 19 15 / 78%);
+  color: var(--text);
+  font-size: 15px;
+  opacity: 0;
+  transition: opacity var(--fade);
+}
+
+.toast[data-shown] {
+  opacity: 1;
+}
+
+.skypanel__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.slider:disabled,
+.chip:disabled,
+.switch__input:disabled + .switch__track {
+  opacity: 0.45;
+  cursor: default;
 }

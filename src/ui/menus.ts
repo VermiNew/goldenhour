@@ -100,6 +100,7 @@ export function createStartScreen(actions: StartActions, version: string, name: 
         <button type="button" class="button button--wide" data-action="settings">Ustawienia</button>
         <button type="button" class="button button--wide" data-action="controls">Sterowanie</button>
       </nav>
+      <div class="start__together" hidden></div>
       <p class="start__foot"><span>Spotkania we dwoje i we troje są w przygotowaniu.</span><span class="start__version">${version}</span></p>
     </div>`,
     null,
@@ -123,6 +124,7 @@ export function createStartScreen(actions: StartActions, version: string, name: 
 
 export interface PauseActions {
   resume: () => void;
+  room: () => void;
   character: () => void;
   sky: () => void;
   settings: () => void;
@@ -131,13 +133,19 @@ export interface PauseActions {
 }
 
 /** Esc in the garden. The garden does not stop: others may be there with you. */
-export function createPauseMenu(actions: PauseActions): Screen {
+export interface PauseMenu extends Screen {
+  /** In a room: shows "Pokój i zaproszenie". */
+  setInRoom(on: boolean): void;
+}
+
+export function createPauseMenu(actions: PauseActions): PauseMenu {
   const screen = makeScreen(
     'menu menu--pause',
     `<div class="menu__panel menu__panel--narrow">
       <h2 class="menu__title">Menu</h2>
       <nav class="menu__buttons">
         <button type="button" class="button button--main button--wide" data-action="resume" data-autofocus>Wróć do ogrodu</button>
+        <button type="button" class="button button--wide" data-action="room" hidden>Pokój i zaproszenie</button>
         <button type="button" class="button button--wide" data-action="character">Postać <kbd>C</kbd></button>
         <button type="button" class="button button--wide" data-action="sky">Pora dnia i pogoda <kbd>T</kbd></button>
         <button type="button" class="button button--wide" data-action="settings">Ustawienia</button>
@@ -151,7 +159,16 @@ export function createPauseMenu(actions: PauseActions): Screen {
   for (const b of screen.root.querySelectorAll<HTMLButtonElement>('[data-action]')) {
     b.addEventListener('click', () => actions[b.dataset.action as keyof PauseActions]());
   }
-  return screen;
+  const roomButton = screen.root.querySelector<HTMLButtonElement>('[data-action="room"]')!;
+  return {
+    ...screen,
+    get isOpen() {
+      return screen.isOpen;
+    },
+    setInRoom(on) {
+      roomButton.hidden = !on;
+    },
+  };
 }
 
 /** Every key, in groups; shown by Sterowanie and by ? (Shift + /) anywhere in the garden. */

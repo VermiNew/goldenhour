@@ -70,6 +70,15 @@ All notable changes to Goldenhour are written here. The format follows
   leaves room for the webcam body tracking, lists the places from the heaviest, copies the results to send,
   and can be stopped with Przerwij or Esc. On the first visit a short version runs behind the loading
   screen and picks the preset.
+- Playing together: a server (`npm run server`, or `pwsh scripts/serve.ps1` on Windows) serves the game and
+  the rooms from one port for a pinggy tunnel. "Razem" on the start screen creates a room (a name and 2 to 16
+  people) or joins one: an invitation link comes first, and rooms this browser has been in are listed with
+  who is inside, so a new pinggy address does not lose them. Rooms and their links last; the founder sets the
+  time of day and weather for everyone (the others see the panel locked), and a founder's link moves that
+  right to another computer. Others walk, run, jump, sit, wave and gesture smoothly (drawn 0.1 s behind the
+  newest update), with their names above their heads, a list of who is here on the left, and a short note
+  when someone comes or goes. After a dropped connection the game joins the same room again by itself.
+  Everything that arrives is checked by the server (shapes, ranges, rate) before anyone else sees it.
 - Jumping (`Space`): standing, the knees bend first; running, the jump takes off at once and carries on
   forwards. The legs tuck up in the air and the knees give on landing. Rocketbox has no jump recording,
   so the jump is made from the character's own leg movement.

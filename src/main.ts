@@ -32,6 +32,11 @@ import { BenchmarkCancelled, runBenchmark, type BenchmarkHooks, type Part } from
 import { createSettingsScreen } from './ui/settings-screen.ts';
 import { loadControls, loadInterface, loadName, saveControls, saveInterface, saveName, type InterfaceSettings } from './settings/preferences.ts';
 import { createNameTags } from './ui/nametags.ts';
+import { createRemotePeople } from './net/remote.ts';
+import { createSession } from './net/session.ts';
+import { founderLink, founderToken, invitation, inviteLink, loadKnownRooms } from './net/known-rooms.ts';
+import type { RoomInfo } from './net/protocol.ts';
+import { createCreateRoomScreen, createPeoplePanel, createRoomScreen, createToasts, createTogetherSection } from './ui/together.ts';
 import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
@@ -338,6 +343,7 @@ async function start(): Promise<void> {
       player.setPortrait(true);
       writeStored('goldenhour.avatar', next.id);
       picker.refresh();
+      session.lookChanged();
     },
     currentClothes: () => avatar.clothes,
     onClothes: colours => {
@@ -345,6 +351,7 @@ async function start(): Promise<void> {
       const all = readClothes();
       all[avatar.entry.id] = colours;
       writeStored('goldenhour.clothes', JSON.stringify(all));
+      session.lookChanged();
     },
     onOpenChange: open => {
       player.setEnabled(!open && playing);
@@ -366,11 +373,13 @@ async function start(): Promise<void> {
     onHour: (hours, dragging) => {
       sky.setTime(hours, dragging);
       writeStored('goldenhour.hour', String(hours));
+      session.setSky({ hour: hours, weather: weatherName });
     },
     onWeather: name => {
       weatherName = name;
       sky.setWeather(WEATHERS[name]);
       writeStored('goldenhour.weather', name);
+      session.setSky({ hour: sky.time, weather: name });
     },
     onFlowing: on => {
       flowing = on;
@@ -425,6 +434,147 @@ async function start(): Promise<void> {
       return true;
     });
   showMyName();
+
+  // ---------------------------------------------------------------- Together (rooms on the server)
+
+  const toasts = createToasts();
+  const peoplePanel = createPeoplePanel();
+  const remote = createRemotePeople(scene, catalog, nameTags, heightAt);
+  const lookNow = () => ({ name: myName, avatar: avatar.entry.id, top: avatar.clothes.top, bottom: avatar.clothes.bottom });
+  /** The room from the link this page was opened with (#pokoj=…), and what the server says about it. */
+  const invited = invitation();
+  let invite: RoomInfo | 'unknown' | null = invited ? 'unknown' : null;
+  let knownInfo: RoomInfo[] = [];
+  let busy: string | null = null;
+  /** After creating a room: show its invitation link once inside. */
+  let justCreated = false;
+  let skySendTimer = 0;
+  const ROOM_ERRORS: Record<string, string> = {
+    'no-room': 'Tego pokoju nie ma na tym serwerze. Poproś o nowy link.',
+    full: 'Pokój jest pełny.',
+    busy: 'Serwer ma teraz za dużo pokoi albo próśb. Spróbuj za chwilę.',
+    version: 'Ta wersja gry nie pasuje do serwera. Odśwież stronę.',
+    invalid: 'Coś poszło nie tak z wiadomością do serwera.',
+    'not-founder': 'Porę dnia i pogodę zmienia założyciel pokoju.',
+  };
+  const lockSky = () => skyPanel.setLocked(session.room && !session.founder ? 'Porę dnia i pogodę w tym pokoju ustawia jego założyciel.' : null);
+  const refreshTogether = () => {
+    together.show({ available: session.available, invite, rooms: knownInfo, busy });
+    // Invited (and not in the room yet): joining is the first thing on the start screen.
+    const slot = start.root.querySelector<HTMLElement>('.start__together')!;
+    const nav = start.root.querySelector<HTMLElement>('.menu__buttons')!;
+    const enter = start.root.querySelector<HTMLButtonElement>('[data-action="enter"]')!;
+    const invitedNow = session.available && !!invite && !session.room;
+    if (invitedNow) nav.before(slot);
+    else nav.after(slot);
+    enter.classList.toggle('button--main', !invitedNow);
+    enter.textContent = session.room ? 'Wróć do ogrodu' : invitedNow ? 'Wejdź sam do ogrodu' : 'Wejdź do ogrodu';
+    peoplePanel.show(session.room, session.people());
+    pause.setInRoom(!!session.room);
+    lockSky();
+  };
+  const askRooms = () => {
+    const keys = loadKnownRooms().map(r => r.key);
+    if (invited && !keys.includes(invited)) keys.unshift(invited);
+    session.askInfo(keys);
+  };
+  const session = createSession({
+    look: lookNow,
+    avatar: () => avatar,
+    remote,
+    events: {
+      change: () => {
+        if (session.room && busy) {
+          busy = null;
+          // Joined from the start screen: walk in, next to the entrance but not inside someone else.
+          if (start.isOpen) {
+            const side = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 1.8);
+            const back = Math.random() * 1.5;
+            const facing = SPAWN.yaw + Math.PI;
+            player.place(SPAWN.x + Math.cos(SPAWN.yaw) * side + Math.sin(SPAWN.yaw) * back, SPAWN.z - Math.sin(SPAWN.yaw) * side + Math.cos(SPAWN.yaw) * back, facing);
+            enterGarden();
+          }
+          if (justCreated) {
+            justCreated = false;
+            openRoomScreen();
+          }
+        }
+        if (!session.room && session.status === 'online') askRooms();
+        refreshTogether();
+      },
+      sky: (next, immediately) => {
+        flowing = false;
+        weatherName = next.weather;
+        sky.setTime(next.hour, immediately);
+        sky.setWeather(WEATHERS[next.weather], immediately);
+        if (immediately) wetness = WEATHERS[next.weather].rain;
+        skyPanel.refresh();
+      },
+      arrival: (name, entered) => toasts.show(entered ? `${name} przychodzi do ogrodu` : `${name} wychodzi z ogrodu`),
+      info: rooms => {
+        knownInfo = rooms.filter(r => loadKnownRooms().some(k => k.key === r.key));
+        if (invited && invite === 'unknown') {
+          invite = rooms.find(r => r.key === invited) ?? null;
+          if (!invite) toasts.show(ROOM_ERRORS['no-room']!);
+        }
+        refreshTogether();
+      },
+      error: code => {
+        busy = null;
+        toasts.show(ROOM_ERRORS[code] ?? 'Coś poszło nie tak.');
+        refreshTogether();
+      },
+      created: () => {
+        justCreated = true;
+      },
+    },
+  });
+  const openRoomScreen = () => {
+    const room = session.room;
+    if (!room) return;
+    if (pause.isOpen) pause.close();
+    const token = session.founder ? founderToken(room.key) : undefined;
+    roomScreen.show(room, inviteLink(room.key), token ? founderLink(room.key, token) : null);
+    syncInput();
+  };
+  const roomScreen = createRoomScreen({
+    leave: () => {
+      roomScreen.close();
+      session.leave();
+      toasts.show('Wyszedłeś z pokoju. Jesteś w ogrodzie sam.');
+      syncInput();
+    },
+    close: () => {
+      roomScreen.close();
+      syncInput();
+    },
+  });
+  const createRoomScreen_ = createCreateRoomScreen({
+    create: (name, capacity) => {
+      createRoomScreen_.close();
+      busy = 'Tworzę pokój…';
+      session.create(name, capacity, { hour: sky.time, weather: weatherName });
+      start.open();
+      refreshTogether();
+    },
+    close: () => {
+      createRoomScreen_.close();
+      start.open();
+    },
+  });
+  tickers.push(dt => {
+    session.update(dt);
+    remote.update(dt, camera.position);
+    // The founder's flowing time reaches the others now and then; their sky glides after it.
+    if (session.founder && flowing) {
+      skySendTimer -= dt;
+      if (skySendTimer <= 0) {
+        skySendTimer = 5;
+        session.setSky({ hour: sky.time, weather: weatherName });
+      }
+    }
+  });
+
   const applyInterface = (next: InterfaceSettings) => {
     ui = next;
     nameTags.setVisible(ui.nameTags);
@@ -437,7 +587,8 @@ async function start(): Promise<void> {
   /** In the garden (playing) or on the start screen. */
   let playing = false;
   let returnTo: 'start' | 'pause' | null = null;
-  const anyModal = () => start.isOpen || pause.isOpen || settingsScreen.isOpen || controlsScreen.isOpen || picker.isOpen || bench.isOpen;
+  const anyModal = () =>
+    start.isOpen || pause.isOpen || settingsScreen.isOpen || controlsScreen.isOpen || picker.isOpen || bench.isOpen || roomScreen.isOpen || createRoomScreen_.isOpen;
   const syncInput = () => player.setEnabled(playing && !anyModal());
 
   const enterGarden = () => {
@@ -472,6 +623,8 @@ async function start(): Promise<void> {
         myName = name;
         saveName(name);
         showMyName();
+        session.lookChanged();
+        refreshTogether();
       },
       enter: enterGarden,
       character: () => {
@@ -487,11 +640,23 @@ async function start(): Promise<void> {
     `wersja ${__APP_VERSION__}`,
     myName,
   );
+  const together = createTogetherSection(start.root.querySelector<HTMLElement>('.start__together')!, {
+    join: key => {
+      busy = 'Łączę z pokojem…';
+      session.join(key);
+      refreshTogether();
+    },
+    create: () => {
+      start.close();
+      createRoomScreen_.openWith(myName ? `Ogród: ${myName}` : 'Nasz ogród');
+    },
+  });
   const pause = createPauseMenu({
     resume: () => {
       pause.close();
       syncInput();
     },
+    room: () => openRoomScreen(),
     character: () => {
       pause.close();
       picker.open();
@@ -652,7 +817,10 @@ async function start(): Promise<void> {
     backFromSubscreen();
   });
   const gestureMenu = createGestureMenu(
-    g => avatar.gesture(g),
+    g => {
+      avatar.gesture(g);
+      session.gesture(g);
+    },
     () => {
       gestureMenu.close();
       syncInput();
@@ -688,6 +856,9 @@ async function start(): Promise<void> {
       returnTo = null;
       controlsScreen.open();
       syncInput();
+    } else if (e.code === 'KeyQ' && !e.repeat && playing && !anyModal()) {
+      // The player waves by itself (player.ts); the others see it too.
+      session.gesture('wave');
     } else if (e.code === 'KeyG' && !e.repeat && playing && !anyModal()) {
       if (gestureMenu.isOpen) gestureMenu.close();
       else gestureMenu.open();

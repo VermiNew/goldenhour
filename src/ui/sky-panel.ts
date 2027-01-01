@@ -21,6 +21,8 @@ export interface SkyPanel {
   readonly isOpen: boolean;
   /** Keeps the clock on screen in step while time flows. */
   refresh(): void;
+  /** In someone else's room: the panel only shows, with `note` saying why; null unlocks it. */
+  setLocked(note: string | null): void;
 }
 
 const MOMENTS: [string, number][] = [
@@ -57,6 +59,7 @@ export function createSkyPanel(options: SkyPanelOptions): SkyPanel {
       <h2 id="skypanel-title" class="skypanel__title">Pora dnia i pogoda</h2>
       <output class="skypanel__clock" aria-live="off"></output>
     </div>
+    <p class="skypanel__note" hidden></p>
     <input class="slider skypanel__slider" type="range" min="0" max="24" step="0.25" aria-label="Godzina">
     <div class="chips skypanel__moments" role="group" aria-label="Pora dnia"></div>
     <div class="chips skypanel__weather" role="group" aria-label="Pogoda"></div>
@@ -73,6 +76,7 @@ export function createSkyPanel(options: SkyPanelOptions): SkyPanel {
   const moments = root.querySelector<HTMLDivElement>('.skypanel__moments')!;
   const weatherRow = root.querySelector<HTMLDivElement>('.skypanel__weather')!;
   const flow = root.querySelector<HTMLInputElement>('.switch__input')!;
+  const note = root.querySelector<HTMLParagraphElement>('.skypanel__note')!;
 
   for (const [label, hour] of MOMENTS) {
     const b = document.createElement('button');
@@ -152,6 +156,11 @@ export function createSkyPanel(options: SkyPanelOptions): SkyPanel {
     },
     refresh() {
       if (isOpen) refresh();
+    },
+    setLocked(text) {
+      note.textContent = text ?? '';
+      note.hidden = !text;
+      for (const el of root.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, .chip')) el.disabled = !!text;
     },
   };
   window.addEventListener('keydown', e => {

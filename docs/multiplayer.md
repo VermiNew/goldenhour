@@ -4,7 +4,7 @@ description: Plan pełnego trybu dla kilku osób w Goldenhour — pokoje z linki
 
 # Razem w ogrodzie: plan trybu dla kilku osób
 
-Stan na 1.01.2027: gra działa w pojedynkę, z imieniem nad głową. Ten plan mówi, jak z tego zrobić
+Stan na 1.01.2027: kroki 1 i 2 są zrobione (serwer, pokoje, widzimy się); reszta przed nami. Ten plan mówi, jak z tego zrobić
 miejsce, w którym spotykają się dwie albo trzy osoby z różnych miast, i w jakiej kolejności to budować.
 Podstawy są w [vision.md](vision.md) (sekcja „Multiplayer i głos”); tutaj szczegóły.
 
@@ -30,19 +30,27 @@ Nic do instalowania, żadnych kont ani haseł.
 - **Klucz w linku** ma 128 losowych bitów (22 znaki base64url). Jest za znakiem `#`, więc przeglądarka
   nie wysyła go w adresie strony ani w nagłówku Referer: trafia tylko do naszego serwera,
   w pierwszej wiadomości po połączeniu.
-- **Kto tworzy pokoje**: tylko gospodarz, czyli Michał na swoim komputerze (połączenie z `localhost`
-  albo klucz gospodarza zapisany lokalnie). Koleżanki tylko dołączają z linku. Gospodarz może zmienić
-  link (stary przestaje działać), zmienić limit, usunąć pokój, wyprosić kogoś.
+- **Kto tworzy pokoje**: każdy, kto wejdzie na adres serwera (Michał uruchamia serwer i tunel pinggy
+  i wysyła adres). Kto stworzy pokój, jest jego założycielem. Później: zmiana linku (stary przestaje
+  działać), zmiana limitu, usunięcie pokoju, wyproszenie kogoś.
+- **Założyciel bez kont**: przy tworzeniu pokoju jego przeglądarka dostaje tajny token założyciela
+  (serwer trzyma tylko jego skrót SHA-256). Na drugi komputer przenosi go „Twój link założyciela”
+  w oknie pokoju (`#pokoj=…&zalozyciel=…`; token znika z paska adresu zaraz po otwarciu).
+- **Adres serwera się zmienia** (darmowy pinggy daje nowy przy każdym tunelu), klucz pokoju nie:
+  przeglądarka pamięta pokoje, w których była (`goldenhour.rooms` w localStorage), i pokazuje je
+  w części „Razem” na ekranie startowym razem z liczbą osób w środku.
 - **Bez serwera** gra działa jak dziś, w pojedynkę (np. z GitHub Pages albo z `npm run dev`).
 
 ## Serwer
 
-- W tym samym repo, folder `server/`: Node 22, TypeScript, `ws` (WebSocket) i zwykły serwer plików
-  dla zbudowanej gry (`dist/`). Jeden proces, jeden port (domyślnie 6610).
-- Uruchamianie na desktopie Michała skryptem PowerShell 7 (`scripts/serve.ps1`): build, start,
-  wypisanie linków. Dane w `%LOCALAPPDATA%\VermiNew\Goldenhour`.
-- Na zewnątrz przez **Tailscale Funnel** (darmowy, stały adres `https://<komputer>.<tailnet>.ts.net`,
-  HTTPS bez zabawy w certyfikaty). Pinggy jako zapas, jak „Serwer gry” w CutWave.
+- W tym samym repo, folder `server/`: Node 22.18+ (uruchamia TypeScript bez budowania), `ws`
+  (WebSocket, MIT) i zwykły serwer plików dla zbudowanej gry (`dist/`, z kompresją gzip). Jeden proces,
+  jeden port (domyślnie 6610). `server/rooms.ts`: zapisane pokoje; `server/hub.ts`: kto jest w którym
+  pokoju i przekazywanie ruchu; `src/net/protocol.ts`: wspólny opis wiadomości dla gry i serwera.
+- Uruchamianie na desktopie Michała: `pwsh scripts/serve.ps1` (build i start). Dane w
+  `%LOCALAPPDATA%\VermiNew\Goldenhour\rooms.json`.
+- Na zewnątrz przez **pinggy** (`ssh -p 443 -R0:127.0.0.1:6610 free.pinggy.io`), jak „Serwer gry” w CutWave.
+  Tailscale Funnel (stały adres) zostaje jako możliwość na później; serwer przyjmuje oba.
 - Serwer jest **przekaźnikiem**: każdy gracz sam liczy swoją postać i wysyła jej stan, serwer
   rozsyła go pozostałym w pokoju. To zwykła gra w gronie przyjaciół, nie turniej: nie trzeba
   sprawdzać fizyki po stronie serwera, a opóźnienie jest najmniejsze. Serwer pilnuje za to granic
@@ -107,12 +115,12 @@ Głaskanie po głowie, przytulanie, trzymanie za rękę (także w marszu), piąt
 
 ## Kolejność prac
 
-1. **Serwer i pokoje**: `server/`, tworzenie pokoju u gospodarza, dołączanie z linku, lista osób,
-   wejścia i wyjścia. Test: dwie karty przeglądarki u Michała.
-2. **Widzimy się**: ruch cudzych postaci z wygładzaniem, imiona nad głowami, gesty, skoki, siadanie,
-   wspólna pora dnia i pogoda. Automatyczny test z dwoma przeglądarkami bez okna.
-3. **Menu**: „Stwórz pokój” i „Twoje pokoje” u gospodarza, „Dołącz” z linku, zaproszenie (kopiuj link),
-   ekran „ktoś dołącza”. Tailscale Funnel krok po kroku w instrukcji.
+1. ✅ **Serwer i pokoje**: `server/`, tworzenie pokoju, dołączanie z linku, lista osób po lewej,
+   wejścia i wyjścia, powrót do pokoju po zerwanym połączeniu. Testy `tests/hub.test.ts`.
+2. ✅ **Widzimy się**: ruch cudzych postaci z wygładzaniem, imiona nad głowami, gesty, skoki, siadanie,
+   wspólna pora dnia i pogoda (zmienia założyciel). Sprawdzone dwiema przeglądarkami bez okna.
+3. ✅ **Menu**: „Razem” na ekranie startowym (zaproszenie na górze, znane pokoje, „Stwórz pokój”),
+   „Pokój i zaproszenie” w menu `Esc`, krótkie informacje „… przychodzi do ogrodu”.
 4. **Głos i panel po lewej**.
 5. **Dotyk za zgodą**.
 6. **Kamerka**: poza górnej połowy ciała i twarz (MediaPipe `@mediapipe/tasks-vision` 0.10.35, jak w CutWave,

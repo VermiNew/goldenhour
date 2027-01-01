@@ -1,7 +1,7 @@
 /*
   `npm run check`: the fast checks that run before every commit.
   - every .mjs file under scripts/ and tools/ parses,
-  - the game and the tests type-check.
+  - the game, the server and the tests type-check.
 */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
@@ -32,7 +32,11 @@ for (const file of files) {
 console.log(`✓ ${files.length} script files parse`);
 
 const tscPath = join('node_modules', 'typescript', 'bin', 'tsc');
-for (const [label, args] of [['TypeScript (game)', ['--noEmit']], ['TypeScript (tests)', ['-p', 'tsconfig.tests.json', '--noEmit']]]) {
+for (const [label, args] of [
+  ['TypeScript (game)', ['--noEmit']],
+  ['TypeScript (server)', ['-p', 'tsconfig.server.json', '--noEmit']],
+  ['TypeScript (tests)', ['-p', 'tsconfig.tests.json', '--noEmit']],
+]) {
   const res = spawnSync(process.execPath, [tscPath, ...args], { encoding: 'utf8' });
   if (res.status !== 0) {
     failed = true;
