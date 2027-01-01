@@ -21,7 +21,9 @@ Nic do instalowania, żadnych kont ani haseł.
 ## Pokoje
 
 - **Pokój** to jeden ogród z osobami w środku. Ma nazwę (np. „Nasz ogród”), link z tajnym
-  kluczem i limit osób (domyślnie 3, najwyżej 8).
+  kluczem i limit osób wybierany przy tworzeniu: **od 2 do 16** (domyślnie 3).
+- **Założyciel pokoju** (ten, kto go stworzył) zmienia porę dnia i pogodę dla wszystkich; pozostali
+  widzą panel `T` tylko do podglądu.
 - **Stały link**: pokój zostaje na serwerze także po wyjściu wszystkich (zapisany w pliku
   JSON w `%LOCALAPPDATA%\VermiNew\Goldenhour`), więc ten sam link działa jutro i za miesiąc.
   Razem z pokojem zapisują się pora dnia i pogoda.
@@ -53,10 +55,14 @@ Nic do instalowania, żadnych kont ani haseł.
 | Ruch postaci: pozycja, kierunek, prędkość, wysokość skoku, postawa (stoi, siada, siedzi, wstaje) | 15 razy na sekundę | ok. 24 B (binarnie) | odbiorca rysuje z opóźnieniem ok. 100 ms i płynnie wygładza między paczkami |
 | Zdarzenia: gest, pomachanie, skok, usiadł na ławce nr N | gdy się dzieją | kilkadziesiąt B (JSON) | pewne dostarczenie (ta sama kolejka co reszta) |
 | Wygląd: postać, kolory ubrań, imię | przy wejściu i zmianie | JSON | serwer czyści imię jak gra (`cleanName`) |
-| Pora dnia i pogoda pokoju | przy zmianie | JSON | każdy może zmienić, wszyscy widzą to samo, przejście jak dziś (kilka sekund) |
+| Pora dnia i pogoda pokoju | przy zmianie | JSON | zmienia tylko założyciel pokoju (serwer odrzuca od innych), wszyscy widzą to samo, przejście jak dziś (kilka sekund) |
 | Poza ciała z kamerki (później) | 15–20 razy na sekundę | ok. 150–250 B | tylko obroty kości górnej połowy ciała i kilka wartości mimiki, nigdy obraz z kamerki |
 
-Dla trzech osób to kilka kilobajtów na sekundę: Funnel to udźwignie bez problemu.
+Dla trzech osób to kilka kilobajtów na sekundę, dla szesnastu kilkadziesiąt: Funnel to udźwignie bez problemu.
+
+**Przy 16 osobach** liczy się też grafika: każda cudza postać to ok. 1 MB do wczytania i animacja
+szkieletu w każdej klatce. Dalsze postacie (ponad ok. 25 m) liczą animację rzadziej, a bardzo dalekie
+mają prostszą wersję; test wydajności dostanie scenę z pełnym pokojem.
 
 **Wygładzanie**: każda cudza postać jest rysowana ok. 100 ms „w przeszłości”, między dwoma ostatnimi
 paczkami; animacje (chód, bieg, siadanie) liczy odbiorca sam z prędkości i postawy, tak jak dla Twojej
@@ -65,8 +71,12 @@ chwilę, zamiast stanąć.
 
 ## Głos
 
-- **WebRTC bezpośrednio** między graczami (przy 3 osobach każdy z każdym), sygnalizacja przez nasz serwer.
-  STUN publiczny do ustalenia adresów.
+- **WebRTC bezpośrednio** między graczami, każdy z każdym, sygnalizacja przez nasz serwer.
+  STUN publiczny do ustalenia adresów. Tak jest dobrze do ok. 5–6 osób.
+- **Większe pokoje (do 16)**: każdy z każdym to już 15 połączeń i 15 wysyłek własnego głosu na osobę,
+  za dużo dla domowego internetu. Wtedy każdy wysyła swój głos raz, do serwera na desktopie Michała,
+  a serwer rozsyła go dalej (jak małe SFU). Przy głosie przestrzennym serwer może pomijać osoby,
+  których i tak nie słychać (daleko w ogrodzie).
 - Gdy bezpośrednie połączenie się nie uda (niektóre routery, internet z telefonu): **głos przez nasz serwer**,
   kodowany w Opus (WebCodecs), w małych paczkach przez ten sam WebSocket. Tak jak w CutWave, tylko lepsza jakość.
 - **Głos przestrzenny**: ciszej z daleka, z kierunku postaci (Web Audio, PannerNode). Przełącznik
@@ -108,8 +118,8 @@ Głaskanie po głowie, przytulanie, trzymanie za rękę (także w marszu), piąt
 6. **Kamerka**: poza górnej połowy ciała i twarz (MediaPipe `@mediapipe/tasks-vision` 0.10.35, jak w CutWave,
    w Web Workerze na procesorze).
 
-## Do decyzji Michała
+## Decyzje Michała (1.01.2027)
 
-- Limit osób w pokoju: 3 na stałe czy do wyboru przy tworzeniu (do 8)?
-- Czy koleżanki też mogą zmieniać porę dnia i pogodę, czy tylko gospodarz?
-- Czy pokoje mają być stałe (ten sam link na zawsze), czy jednorazowe na jedno spotkanie?
+- Limit osób wybierany przy tworzeniu pokoju: od 2 do 16.
+- Porę dnia i pogodę zmienia założyciel pokoju.
+- Link jest stały: ten sam na zawsze (dopóki założyciel go nie zmieni).
