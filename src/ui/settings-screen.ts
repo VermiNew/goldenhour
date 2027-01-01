@@ -233,6 +233,8 @@ export function createSettingsScreen(options: SettingsOptions): SettingsScreen {
     interface: () => [
       { kind: 'slider', label: 'Wielkość menu', min: 0.8, max: 1.4, step: 0.05, format: pct, get: () => u().scale, set: v => setU('scale', v), def: () => DEFAULT_INTERFACE.scale },
       { kind: 'switch', label: 'Podpowiedzi klawiszy', hint: 'Po wejściu do ogrodu', get: () => u().hints, set: v => setU('hints', v), def: () => DEFAULT_INTERFACE.hints },
+      { kind: 'switch', label: 'Imiona nad głowami', get: () => u().nameTags, set: v => setU('nameTags', v), def: () => DEFAULT_INTERFACE.nameTags },
+      { kind: 'switch', label: 'Moje imię też', hint: 'Nad Twoją postacią, gdy patrzysz zza niej', get: () => u().ownNameTag, set: v => setU('ownNameTag', v), def: () => DEFAULT_INTERFACE.ownNameTag },
       { kind: 'switch', label: 'Licznik klatek', get: () => u().fps, set: v => setU('fps', v), def: () => DEFAULT_INTERFACE.fps },
       { kind: 'switch', label: 'Ogranicz ruch w menu', hint: 'Bez przejść i wygaszeń', get: () => u().reducedMotion, set: v => setU('reducedMotion', v), def: () => DEFAULT_INTERFACE.reducedMotion },
     ],

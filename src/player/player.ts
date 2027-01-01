@@ -48,7 +48,11 @@ export type Prompt = 'sit' | 'stand' | null;
 
 const WALK = 1.35;
 const STROLL = 0.8;
-const RUN = 3.1;
+const RUN = 4.3;
+/** Jumping: take-off speed (m/s, ≈ 0.6 m high), gravity, how long a standing jump winds up (s). */
+const JUMP_SPEED = 3.5;
+const GRAVITY = 9.81;
+const WIND_UP = 0.16;
 /** Camera target: roughly the shoulders, a bit to the right of the character. */
 const SHOULDER = new THREE.Vector3(0.38, 1.52, 0);
 
@@ -83,6 +87,15 @@ export function createPlayer(
   let standRequest = false;
   let portrait = false;
   let portraitT = 0;
+  // Jumping: wind-up (knees bend), in the air, landing (knees give a little).
+  let jumpRequest = false;
+  let jumpPhase: 'ground' | 'windup' | 'air' = 'ground';
+  let jumpTimer = 0;
+  let jumpHeight = 0;
+  let jumpVelocity = 0;
+  let crouch = 0;
+  let crouchTarget = 0;
+  let landing = 0;
 
   const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'];
   const keydown = (e: KeyboardEvent) => {
@@ -93,6 +106,9 @@ export function createPlayer(
       e.preventDefault();
       if (current.posture === 'seated' && !e.code.startsWith('Shift') && !e.code.startsWith('Control')) standRequest = true;
       approach = null;
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat) jumpRequest = true;
     } else if (e.code === 'KeyE' && !e.repeat) {
       interact = true;
     } else if (e.code === 'KeyQ' && !e.repeat) {
@@ -232,7 +248,8 @@ export function createPlayer(
     }
     // Over the shoulder: the target follows the character softly, so steps do not shake the view.
     // (Height from the character itself: on the hill the ground is metres above zero.)
-    const standY = current.root.position.y;
+    // The camera rises only part of the way with a jump, so the view does not bounce.
+    const standY = current.root.position.y - jumpHeight * 0.6;
     target.set(SHOULDER.x, SHOULDER.y, SHOULDER.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(position);
     target.y += standY;
     if (dt <= 0) smoothTarget.copy(target);
@@ -342,12 +359,51 @@ export function createPlayer(
         wish.copy(to).normalize().multiplyScalar(Math.min(WALK, 0.4 + d * 1.4));
       }
 
+      // Jumping: Space. Standing, the knees bend first; running, the take-off is at once.
+      const onGround = jumpPhase === 'ground';
+      if (jumpRequest && onGround && !approach) {
+        const horizontal = Math.hypot(velocity.x, velocity.z);
+        if (horizontal > 1.6) {
+          jumpPhase = 'air';
+          jumpVelocity = JUMP_SPEED * 1.05;
+        } else {
+          jumpPhase = 'windup';
+          jumpTimer = WIND_UP;
+        }
+      }
+      jumpRequest = false;
+      if (jumpPhase === 'windup') {
+        crouchTarget = 0.13;
+        jumpTimer -= dt;
+        if (jumpTimer <= 0) {
+          jumpPhase = 'air';
+          jumpVelocity = JUMP_SPEED;
+        }
+      } else if (jumpPhase === 'air') {
+        crouchTarget = 0;
+        jumpVelocity -= GRAVITY * dt;
+        jumpHeight += jumpVelocity * dt;
+        if (jumpHeight <= 0 && jumpVelocity < 0) {
+          // Landing: the harder the fall, the deeper the knees give.
+          landing = Math.min(0.18, -jumpVelocity * 0.04);
+          jumpHeight = 0;
+          jumpVelocity = 0;
+          jumpPhase = 'ground';
+        }
+      } else crouchTarget = 0;
+      landing += (0 - landing) * (1 - Math.exp(-dt * 7));
+      crouch += (Math.max(crouchTarget, landing) - crouch) * (1 - Math.exp(-dt * 22));
+      // Legs tuck up on the way up and stretch towards the ground on the way down.
+      const tuck = jumpPhase === 'air' ? THREE.MathUtils.clamp(0.1 + jumpVelocity * 0.05, 0, 0.26) : 0;
+      current.setJump(crouch, tuck, jumpPhase === 'air');
+
       const slow = keys.has('ControlLeft') || keys.has('ControlRight') || capsLock;
       const fast = keys.has('ShiftLeft') || keys.has('ShiftRight');
       const top = fast ? RUN : slow ? STROLL : WALK;
       if (!approach && wish.lengthSq() > 0) wish.normalize().multiplyScalar(top);
-      // People take about half a second to get going and a bit less to stop.
-      const rate = wish.lengthSq() > velocity.lengthSq() ? 4.5 : 6;
+      // People take about half a second to get going and a bit less to stop; in the air there is
+      // little to push against.
+      const rate = jumpPhase === 'air' ? 0.8 : wish.lengthSq() > velocity.lengthSq() ? 4.5 : 6;
       velocity.lerp(wish, 1 - Math.exp(-dt * rate));
       if (velocity.lengthSq() < 1e-5) velocity.set(0, 0, 0);
 
@@ -375,7 +431,7 @@ export function createPlayer(
       facing += delta;
       current.setTurnRate(dt > 0 ? delta / dt : 0);
 
-      current.root.position.set(position.x, heightAt(position.x, position.z), position.z);
+      current.root.position.set(position.x, heightAt(position.x, position.z) + jumpHeight, position.z);
       current.root.rotation.y = facing;
       current.root.updateMatrixWorld(true);
       current.setSpeed(speed);
@@ -386,6 +442,9 @@ export function createPlayer(
     place(x, z, newFacing, cameraInFront = false) {
       position.set(x, 0, z);
       velocity.set(0, 0, 0);
+      jumpPhase = 'ground';
+      jumpHeight = jumpVelocity = crouch = landing = 0;
+      current.setJump(0, 0, false);
       facing = newFacing;
       yaw = cameraInFront ? newFacing : newFacing + Math.PI;
       if (cameraInFront) pitch = -0.08;

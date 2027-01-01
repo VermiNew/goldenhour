@@ -10,6 +10,7 @@
   far away are not drawn at all (the grass and the fog hide them anyway).
 */
 import * as THREE from 'three';
+import { LAMP_COLOR, LAMP_INTENSITY, LAMP_RANGE, bakeLampPools, setLampNight } from './lamplight.ts';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Placement } from './layout.ts';
@@ -24,17 +25,21 @@ export interface Props {
   /** Scales every switch distance (graphics presets: less detail on weaker computers). */
   setDetail(scale: number): void;
   /**
-    Lamps: 0 off (daylight), 1 fully on. The glass glows, and the few lamps
-    nearest to `near` light the ground around them with real lights.
+    Lamps: 0 off (daylight), 1 fully on. The glass glows, every lamp's pool of light shows on the
+    ground (baked), and the few lamps nearest to `near` light characters and benches for real.
   */
   setNight(amount: number, near: THREE.Vector3): void;
   /** Switches the lamp lights on or off without easing (to compile both versions of the shaders at load). */
   forceLamps(on: boolean): void;
 }
 
-/** Lamps with a real light at once: the nearest ones; the others only glow. */
+/**
+  Lamps with a real light at once: the nearest ones, for characters, benches and trees. The pool
+  of light on the ground comes from every lamp, baked (lamplight.ts).
+*/
 const LAMP_LIGHTS = 3;
-const LAMP_COLOR = new THREE.Color().setRGB(1.0, 0.66, 0.36, THREE.SRGBColorSpace);
+/** The real lights fade out between these distances (m) from the player, so a swap never shows. */
+const LAMP_FADE: [number, number] = [9, 17];
 
 /** Distance (m) up to which the full model is used, and beyond which small plants are not drawn. */
 const NEAR_DISTANCE = 26;
@@ -201,8 +206,9 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
   const lampHeads = placements
     .filter(p => p.model === 'street_lamp_01')
     .map(p => new THREE.Vector3(p.x, heightAt(p.x, p.z) + 3.45 * p.scale, p.z));
+  bakeLampPools(lampHeads.map(h => ({ x: h.x, z: h.z, height: h.y - heightAt(h.x, h.z) })));
   const lampLights = Array.from({ length: Math.min(LAMP_LIGHTS, lampHeads.length) }, () => {
-    const light = new THREE.PointLight(LAMP_COLOR, 0, 18, 2);
+    const light = new THREE.PointLight(LAMP_COLOR, 0, LAMP_RANGE, 2);
     light.name = 'Lamp light';
     group.add(light);
     return light;
@@ -217,6 +223,7 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
     },
     setNight(amount, near) {
       for (const m of glass) m.emissiveIntensity = 0.12 + amount * 7;
+      setLampNight(amount);
       lampTimer -= 1;
       if (lampTimer <= 0) {
         lampTimer = 20;
@@ -226,7 +233,10 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
       // By day the lights are off and out of the scene's light count: every lit pixel would
       // otherwise pay for three lamps that give nothing (both shader versions are compiled at load).
       for (const l of lampLights) {
-        l.intensity = amount * 16;
+        const dx = l.position.x - near.x;
+        const dz = l.position.z - near.z;
+        const fade = 1 - THREE.MathUtils.smoothstep(Math.hypot(dx, dz), LAMP_FADE[0], LAMP_FADE[1]);
+        l.intensity = amount * LAMP_INTENSITY * fade;
         l.visible = amount > 0.02;
       }
     },

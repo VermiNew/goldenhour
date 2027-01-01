@@ -30,7 +30,8 @@ import { createSkyPanel, type WeatherName } from './ui/sky-panel.ts';
 import { createBenchmarkScreen, createControlsScreen, createFpsCounter, createGestureMenu, createPauseMenu, createStartScreen } from './ui/menus.ts';
 import { runBenchmark, type BenchmarkHooks, type Part } from './render/benchmark.ts';
 import { createSettingsScreen } from './ui/settings-screen.ts';
-import { loadControls, loadInterface, saveControls, saveInterface, type InterfaceSettings } from './settings/preferences.ts';
+import { loadControls, loadInterface, loadName, saveControls, saveInterface, saveName, type InterfaceSettings } from './settings/preferences.ts';
+import { createNameTags } from './ui/nametags.ts';
 import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
@@ -403,8 +404,20 @@ async function start(): Promise<void> {
   player.setControls(controls);
   let ui: InterfaceSettings = loadInterface();
   const fps = createFpsCounter();
+  // Names above heads: yours now, the others' once you meet.
+  let myName = loadName();
+  const nameTags = createNameTags();
+  const showMyName = () =>
+    nameTags.set('me', myName, out => {
+      if (!ui.ownNameTag || !playing || player.firstPerson || anyModal()) return false;
+      avatar.head.getWorldPosition(out);
+      out.y += 0.3;
+      return true;
+    });
+  showMyName();
   const applyInterface = (next: InterfaceSettings) => {
     ui = next;
+    nameTags.setVisible(ui.nameTags);
     document.documentElement.style.setProperty('--ui-scale', String(ui.scale));
     document.documentElement.toggleAttribute('data-reduced-motion', ui.reducedMotion);
     fps.setVisible(ui.fps);
@@ -445,6 +458,11 @@ async function start(): Promise<void> {
 
   const start = createStartScreen(
     {
+      name: name => {
+        myName = name;
+        saveName(name);
+        showMyName();
+      },
       enter: enterGarden,
       character: () => {
         start.close();
@@ -457,6 +475,7 @@ async function start(): Promise<void> {
       controls: () => openFrom('start', () => controlsScreen.open()),
     },
     `wersja ${__APP_VERSION__}`,
+    myName,
   );
   const pause = createPauseMenu({
     resume: () => {
@@ -608,6 +627,13 @@ async function start(): Promise<void> {
         syncInput();
       }
       e.preventDefault();
+    } else if ((e.key === '?' || e.code === 'F1') && !e.repeat && playing && !anyModal()) {
+      // Help: the keys, over the garden; closing it goes straight back.
+      e.preventDefault();
+      if (gestureMenu.isOpen) gestureMenu.close();
+      returnTo = null;
+      controlsScreen.open();
+      syncInput();
     } else if (e.code === 'KeyG' && !e.repeat && playing && !anyModal()) {
       if (gestureMenu.isOpen) gestureMenu.close();
       else gestureMenu.open();
@@ -705,6 +731,7 @@ async function start(): Promise<void> {
     updateWorld(dt);
     autoResolution(dt);
     pipeline.render(dt);
+    nameTags.update(camera);
     fps.frame(dt);
   };
   requestAnimationFrame(frame);
@@ -746,7 +773,7 @@ function showHint(): void {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.innerHTML =
-    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · mysz: rozglądanie · <kbd>E</kbd> usiądź · <kbd>Q</kbd> pomachaj · <kbd>G</kbd> gesty · <kbd>C</kbd> postać · <kbd>T</kbd> pora dnia · <kbd>Esc</kbd> menu';
+    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · <kbd>Spacja</kbd> skok · <kbd>E</kbd> usiądź · <kbd>Q</kbd> pomachaj · <kbd>G</kbd> gesty · <kbd>?</kbd> wszystkie klawisze · <kbd>Esc</kbd> menu';
   document.body.append(hint);
   window.setTimeout(() => (hint.dataset.hidden = ''), 9000);
   window.setTimeout(() => hint.remove(), 11000);

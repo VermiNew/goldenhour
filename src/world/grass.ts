@@ -9,6 +9,7 @@
   Beyond the blades the ground shader paints the lawn in the same colour.
 */
 import * as THREE from 'three';
+import { LAMP_PARS, lampLight, lampUniforms, lightsWithoutPointLights } from './lamplight.ts';
 import type { GraphicsSettings } from '../settings/graphics.ts';
 import { DETAIL_SIZE, LAWN } from './layout.ts';
 import { rng } from './noise.ts';
@@ -103,13 +104,16 @@ export function createGrass(masks: GroundMasks, sunDirection: THREE.Vector3, sun
 
   const material = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, lampUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${GRASS_VERTEX_PARS}`)
       .replace('#include <beginnormal_vertex>', GRASS_VERTEX_BLADE)
       .replace('#include <begin_vertex>', 'vec3 transformed = bladeWorld;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${GRASS_FRAGMENT_PARS}`)
+      .replace('#include <common>', `#include <common>\n${GRASS_FRAGMENT_PARS}\n${LAMP_PARS}`)
+      // The lamps reach the grass baked (lamplight.ts), not as real lights.
+      .replace('#include <lights_fragment_begin>', lightsWithoutPointLights())
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${lampLight('vWorldPositionGrass.xz')}`)
       .replace('#include <map_fragment>', 'diffuseColor.rgb = vGrassColor;')
       .replace('#include <aomap_fragment>', GRASS_FRAGMENT_LIGHT);
   };

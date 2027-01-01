@@ -327,6 +327,11 @@
         "speed": 2.269,
         "duration": 0.833
       },
+      "run_fast": {
+        "loop": true,
+        "speed": 5.377,
+        "duration": 0.667
+      },
       "sit_down": {
         "loop": false,
         "speed": 0,
@@ -438,6 +443,11 @@
         "loop": true,
         "speed": 2.413,
         "duration": 0.75
+      },
+      "run_fast": {
+        "loop": true,
+        "speed": 5.863,
+        "duration": 0.583
       },
       "sit_down": {
         "loop": false,

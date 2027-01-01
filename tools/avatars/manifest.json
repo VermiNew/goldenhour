@@ -161,6 +161,12 @@
       "loop": true
     },
     {
+      "name": "run_fast",
+      "file": "run_fast_01",
+      "folder": "xy",
+      "loop": true
+    },
+    {
       "name": "sit_down",
       "file": "sit_down_chair_01",
       "folder": "xyz",

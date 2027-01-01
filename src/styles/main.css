@@ -748,15 +748,80 @@ body {
 }
 
 .start__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
   margin: 16px 0 0;
   color: var(--dim);
   font-size: 14px;
+  line-height: 1.5;
 }
 
 .start__version {
-  font-family: var(--font-mono);
-  margin-left: 6px;
+  flex: none;
 }
+
+/* A text field (the name on the start screen). */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field__label {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.field__input {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ink-3);
+  border-radius: var(--radius-control);
+  background: rgb(23 19 15 / 60%);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  caret-color: var(--honey);
+  outline: none;
+  transition: border-color var(--fade);
+}
+
+.field__input::placeholder {
+  color: var(--dim);
+}
+
+.field__input:focus-visible {
+  border-color: var(--honey);
+}
+
+.field__input::selection {
+  background: var(--honey);
+  color: var(--ink);
+}
+
+/* Sterowanie and the ? help: groups of keys side by side. */
+.menu__panel--wide {
+  width: min(900px, 100%);
+}
+
+.keygroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 24px 40px;
+  overflow-y: auto;
+}
+
+.keygroup__title {
+  margin: 0 0 12px;
+  color: var(--honey);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+
 
 /* Keys list. */
 .keys {
@@ -771,10 +836,34 @@ body {
   color: var(--text);
 }
 
-.keys dt kbd {
+/* Keys drawn as keycaps, so they read at a glance. */
+.keys kbd {
+  display: inline-block;
+  min-width: 30px;
   margin: 0;
-  color: var(--text);
+  padding: 3px 8px 2px;
+  border: 1px solid #4a3e32;
+  border-bottom-width: 3px;
+  border-radius: 6px;
   background: var(--ink-3);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.keys dd kbd {
+  min-width: 0;
+  padding: 0 6px;
+  border-bottom-width: 2px;
+  font-size: 13px;
+}
+
+.keys dt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .keys dd {
@@ -1057,4 +1146,28 @@ body {
 
 .menu__foot .button + .button {
   margin-left: 8px;
+}
+
+/* Names above heads (src/ui/nametags.ts). */
+.nametags {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  overflow: hidden;
+}
+
+.nametag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgb(23 19 15 / 58%);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform;
 }

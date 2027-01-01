@@ -7,6 +7,7 @@
   shoreline and where props stand), so nothing floats or sinks.
 */
 import * as THREE from 'three';
+import { LAMP_PARS, lampLight, lampUniforms, lightsWithoutPointLights } from './lamplight.ts';
 import { loadArrayTexture } from '../core/textures.ts';
 import type { GraphicsSettings } from '../settings/graphics.ts';
 import { DETAIL_SIZE, FLOWERBEDS, GROVE, HILL, PATHS, PLAZA, POND, TERRAIN_SIZE, pondDistance, type TreeSpot } from './layout.ts';
@@ -268,6 +269,7 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
       uWetness: uniforms.wetness,
       uPond: { value: new THREE.Vector4(POND.x, POND.z, 0, POND.rotation) },
       uPondSize: { value: new THREE.Vector2(POND.rx, POND.rz) },
+      ...lampUniforms,
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGroundPos;\nvarying vec3 vGroundNormal;')
@@ -276,7 +278,10 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
         '#include <begin_vertex>\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGroundNormal = normalize(mat3(modelMatrix) * objectNormal);',
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${GROUND_PARS}`)
+      .replace('#include <common>', `#include <common>\n${GROUND_PARS}\n${LAMP_PARS}`)
+      // The lamps reach the ground baked (lamplight.ts), not as real lights.
+      .replace('#include <lights_fragment_begin>', lightsWithoutPointLights())
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${lampLight('vGroundPos.xz')}`)
       .replace('#include <map_fragment>', GROUND_MAP)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = groundArm.g;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;')

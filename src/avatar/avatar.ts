@@ -70,7 +70,7 @@ const loadGltf = (url: string) => {
 };
 
 /** Gaits from slowest to fastest; the blend moves between neighbours. */
-const GAITS = ['walk_slow', 'walk', 'run'] as const;
+const GAITS = ['walk_slow', 'walk', 'run', 'run_fast'] as const;
 /** Ways of standing still, and things people do now and then while standing or sitting. */
 const IDLES = ['idle', 'idle_2', 'idle_3'];
 const STAND_FIDGETS = ['fidget_stretch', 'fidget_look', 'fidget_hair', 'fidget_scratch'];
@@ -124,6 +124,11 @@ export interface Avatar {
   setTurnRate(radiansPerSecond: number): void;
   /** The ground height under any point, so the feet stand on slopes instead of the flat. */
   setGround(height: (x: number, z: number) => number): void;
+  /**
+    Jumping, set every frame by the player: `crouch` lowers the hips with the feet on the ground
+    (before take-off and on landing), `tuck` lifts the feet in the air, in metres; `air` while off the ground.
+  */
+  setJump(crouch: number, tuck: number, air: boolean): void;
   /** Recolours the clothes; folds, seams and patterns stay. */
   setClothes(colours: ClothesColours): void;
   readonly clothes: ClothesColours;
@@ -304,6 +309,7 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
 
   let speed = 0;
   let turnRate = 0;
+  const jump = { crouch: 0, tuck: 0, air: false };
   let smoothedSpeed = 0;
   let phase = 0;
   let moving = 0;
@@ -388,6 +394,11 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
     },
     setTurnRate(r) {
       turnRate = posture === 'stand' ? r : 0;
+    },
+    setJump(crouch, tuck, air) {
+      jump.crouch = crouch;
+      jump.tuck = tuck;
+      jump.air = air;
     },
     setGround(fn) {
       ground = fn;
@@ -548,7 +559,8 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
       }
       face.update(dt, moving);
       // Feet on the real ground (slopes of the hill), only while standing or walking.
-      if (ground) feet.update(dt, root, ground, posture === 'stand' && !running ? standWeight : 0);
+      // In the air the legs keep the animation's pose (tucked a little), not the ground's shape.
+      if (ground) feet.update(dt, root, ground, posture === 'stand' && !running && !jump.air ? standWeight : 0, jump.crouch, jump.tuck);
     },
     dispose() {
       mixer.stopAllAction();
@@ -640,7 +652,11 @@ function createFeet(body: THREE.Object3D, bone: (name: string) => THREE.Object3D
   };
 
   return {
-    update(dt: number, root: THREE.Object3D, ground: (x: number, z: number) => number, weight: number) {
+    /**
+      `crouch` lowers the hips with the feet staying put (knees bend); `tuck` lifts both feet from
+      where the animation puts them (in the air). Both in metres, used by jumping.
+    */
+    update(dt: number, root: THREE.Object3D, ground: (x: number, z: number) => number, weight: number, crouch = 0, tuck = 0) {
       root.getWorldPosition(rootPos);
       const base = ground(rootPos.x, rootPos.z);
       body.updateMatrixWorld(true);
@@ -653,11 +669,14 @@ function createFeet(body: THREE.Object3D, bone: (name: string) => THREE.Object3D
       });
       const drop = Math.min(0, ...wants);
       hipDrop += (drop - hipDrop) * (1 - Math.exp(-dt * 10));
-      body.position.y = hipDrop;
+      body.position.y = hipDrop - crouch;
       body.updateMatrixWorld(true);
-      if (weight <= 0.001) return;
+      if (weight <= 0.001 && crouch + tuck < 0.003) return;
+      root.getWorldQuaternion(q);
+      const side = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+      const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
       legs.forEach((leg, i) => {
-        const lift = wants[i]! - hipDrop; // how much higher than now this foot must go (≥ 0)
+        const lift = wants[i]! - hipDrop + crouch + tuck; // how much higher than now this foot must go (≥ 0)
         if (lift < 0.003) return;
         leg.thigh.getWorldPosition(a);
         leg.calf.getWorldPosition(b);
@@ -668,12 +687,15 @@ function createFeet(body: THREE.Object3D, bone: (name: string) => THREE.Object3D
         const l2 = b.distanceTo(c);
         const d = Math.min(a.distanceTo(t), l1 + l2 - 1e-4);
         // Knee stays in the leg's own bending plane.
-        const plane = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
-        if (plane.lengthSq() < 1e-6) return;
+        const plane = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a));
+        // A straight leg has no bending plane of its own: bend it forwards, like a knee does.
+        const straight = plane.lengthSq() < 1e-6;
+        if (straight) plane.copy(side);
+        plane.normalize();
         const dir = t.clone().sub(a).normalize();
         const cosA = THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
         let perp = new THREE.Vector3().crossVectors(plane, dir).normalize();
-        if (perp.dot(b.clone().sub(a)) < 0) perp = perp.negate();
+        if (straight ? perp.dot(ahead) < 0 : perp.dot(b.clone().sub(a)) < 0) perp = perp.negate();
         const knee = a.clone().addScaledVector(dir, cosA * l1).addScaledVector(perp, Math.sqrt(1 - cosA * cosA) * l1);
         aim(leg.thigh, a, b, knee);
         leg.calf.getWorldPosition(b);

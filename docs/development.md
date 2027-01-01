@@ -111,3 +111,8 @@ relative to the garment's average. To check a mask, overlay it on the body textu
   performance test) uses `hide()`, or the pause menu opens underneath.
 - Under SwiftShader the performance test takes about ten minutes and its milliseconds only show the
   order of costs; real numbers come from a real graphics card.
+- A material cannot turn off three's point lights with `#undef NUM_POINT_LIGHTS`: three writes the light
+  count into the shader text before compiling. `lightsWithoutPointLights()` in `src/world/lamplight.ts`
+  cuts the point light loop out of `lights_fragment_begin` instead (ground and grass get the lamps baked).
+- Rocketbox has no jump recording: jumping (`src/player/player.ts`) moves the root and asks the avatar
+  to crouch and tuck its legs (`setJump`), which the foot IK turns into bent knees.

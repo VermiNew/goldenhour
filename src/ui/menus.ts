@@ -11,6 +11,7 @@
 import { GESTURES, type Gesture } from '../avatar/avatar.ts';
 import { FRAME_BUDGET_MS, PART_LABELS, describe, type BenchmarkResult, type Part } from '../render/benchmark.ts';
 import { PRESET_LABELS, type PresetName } from '../settings/graphics.ts';
+import { NAME_LIMIT, cleanName } from '../settings/preferences.ts';
 
 export interface Screen {
   root: HTMLElement;
@@ -72,6 +73,8 @@ export function makeScreen(className: string, html: string, onEscape: (() => voi
 }
 
 export interface StartActions {
+  /** The name typed in "Twoje imię" (saved by the caller). */
+  name: (name: string) => void;
   enter: () => void;
   character: () => void;
   sky: () => void;
@@ -80,12 +83,16 @@ export interface StartActions {
 }
 
 /** The start screen: the garden plays behind, the camera drifts slowly over it. */
-export function createStartScreen(actions: StartActions, version: string): Screen {
+export function createStartScreen(actions: StartActions, version: string, name: string): Screen {
   const screen = makeScreen(
     'menu menu--start',
     `<div class="start">
       <h1 class="start__title">Goldenhour</h1>
       <p class="start__sub">Ogród, w którym możecie się spotkać, nawet z daleka.</p>
+      <label class="field">
+        <span class="field__label">Twoje imię</span>
+        <input class="field__input" type="text" maxlength="${NAME_LIMIT}" autocomplete="nickname" spellcheck="false" placeholder="Jak masz na imię?" />
+      </label>
       <nav class="menu__buttons" aria-label="Menu główne">
         <button type="button" class="button button--main button--wide" data-action="enter" data-autofocus>Wejdź do ogrodu</button>
         <button type="button" class="button button--wide" data-action="character">Postać</button>
@@ -93,14 +100,24 @@ export function createStartScreen(actions: StartActions, version: string): Scree
         <button type="button" class="button button--wide" data-action="settings">Ustawienia</button>
         <button type="button" class="button button--wide" data-action="controls">Sterowanie</button>
       </nav>
-      <p class="start__foot">Gra we dwoje i we troje jest w przygotowaniu. <span class="start__version">${version}</span></p>
+      <p class="start__foot"><span>Spotkania we dwoje i we troje są w przygotowaniu.</span><span class="start__version">${version}</span></p>
     </div>`,
     null,
     'Menu główne',
   );
   for (const b of screen.root.querySelectorAll<HTMLButtonElement>('[data-action]')) {
-    b.addEventListener('click', () => actions[b.dataset.action as keyof StartActions]());
+    b.addEventListener('click', () => (actions[b.dataset.action as Exclude<keyof StartActions, 'name'>] as () => void)());
   }
+  const input = screen.root.querySelector<HTMLInputElement>('.field__input')!;
+  input.value = name;
+  input.addEventListener('input', () => actions.name(cleanName(input.value)));
+  // Enter in the name field walks into the garden.
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      input.blur();
+      actions.enter();
+    }
+  });
   return screen;
 }
 
@@ -137,27 +154,57 @@ export function createPauseMenu(actions: PauseActions): Screen {
   return screen;
 }
 
-const KEYS: [string, string][] = [
-  ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> lub strzałki', 'chodzenie'],
-  ['<kbd>Shift</kbd>', 'bieg'],
-  ['<kbd>Ctrl</kbd>', 'wolny spacer'],
-  ['mysz', 'rozglądanie się (przytrzymaj albo kliknij, zależnie od ustawień)'],
-  ['kółko myszy', 'odległość kamery'],
-  ['<kbd>V</kbd>', 'widok z oczu postaci'],
-  ['<kbd>E</kbd>', 'usiądź na ławce, wstań'],
-  ['<kbd>Q</kbd>', 'pomachaj'],
-  ['<kbd>G</kbd>', 'gesty'],
-  ['<kbd>C</kbd>', 'wybór postaci i kolorów'],
-  ['<kbd>T</kbd>', 'pora dnia i pogoda'],
-  ['<kbd>Esc</kbd>', 'menu'],
+/** Every key, in groups; shown by Sterowanie and by ? (Shift + /) anywhere in the garden. */
+const KEY_GROUPS: [string, [string, string][]][] = [
+  [
+    'Chodzenie',
+    [
+      ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> lub strzałki', 'chodzenie'],
+      ['<kbd>Shift</kbd>', 'bieg'],
+      ['<kbd>Ctrl</kbd>', 'wolny spacer'],
+      ['<kbd>Spacja</kbd>', 'skok'],
+    ],
+  ],
+  [
+    'Kamera',
+    [
+      ['mysz', 'rozglądanie się (przytrzymaj przycisk albo kliknij, zależnie od ustawień)'],
+      ['kółko myszy', 'bliżej albo dalej'],
+      ['<kbd>V</kbd>', 'widok z oczu postaci'],
+    ],
+  ],
+  [
+    'Ty',
+    [
+      ['<kbd>E</kbd>', 'usiądź na ławce, wstań'],
+      ['<kbd>Q</kbd>', 'pomachaj'],
+      ['<kbd>G</kbd>', 'gesty (potem cyfra)'],
+      ['<kbd>C</kbd>', 'postać i kolory ubrań'],
+    ],
+  ],
+  [
+    'Ogród',
+    [
+      ['<kbd>T</kbd>', 'pora dnia i pogoda'],
+      ['<kbd>?</kbd>', 'ta pomoc, czyli <kbd>Shift</kbd> + <kbd>/</kbd>'],
+      ['<kbd>Esc</kbd>', 'menu'],
+    ],
+  ],
 ];
 
 export function createControlsScreen(onClose: () => void): Screen {
   const screen = makeScreen(
     'menu menu--controls',
-    `<div class="menu__panel">
+    `<div class="menu__panel menu__panel--wide">
       <h2 class="menu__title">Sterowanie</h2>
-      <dl class="keys">${KEYS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+      <div class="keygroups">
+        ${KEY_GROUPS.map(
+          ([title, keys]) => `<section class="keygroup">
+            <h3 class="keygroup__title">${title}</h3>
+            <dl class="keys">${keys.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+          </section>`,
+        ).join('')}
+      </div>
       <div class="menu__foot"><button type="button" class="button button--main" data-autofocus>Gotowe</button></div>
     </div>`,
     () => onClose(),

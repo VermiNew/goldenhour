@@ -66,6 +66,12 @@ All notable changes to Goldenhour are written here. The format follows
   without each costly part (grass, trees, shadows, effects, reflection), shows how many milliseconds each
   takes on this computer, recommends a preset that leaves room for the webcam body tracking, and copies
   the results to send. On the first visit a short version runs behind the loading screen and picks the preset.
+- Jumping (`Space`): standing, the knees bend first; running, the jump takes off at once and carries on
+  forwards. The legs tuck up in the air and the knees give on landing. Rocketbox has no jump recording,
+  so the jump is made from the character's own leg movement.
+- Names above heads: "Twoje imię" on the start screen (Enter walks in). Settings → Interfejs has
+  "Imiona nad głowami" and "Moje imię też".
+- Help with `?` (`Shift` + `/`) or `F1` anywhere in the garden: every key, in groups, drawn as keycaps.
 - "Limit klatek" (30, 45, 60 or none, 60 by default): a faster computer stops at the limit instead of
   drawing frames nobody sees, so it runs cooler and quieter.
 
@@ -75,6 +81,13 @@ All notable changes to Goldenhour are written here. The format follows
   (new "Najwyższe" keeps it full), the lamps' lights only exist at night (both shader versions are
   compiled at load, so dusk does not stutter), the pond's reflection is drawn only when the pond is on
   screen, sun shadows are redrawn every other frame below Ultra, fewer light shaft samples.
+- Lamps light the ground around them from any distance. The pools of light of every lamp are worked out
+  once at load into a small texture (baked, as games do), so nothing switches on as you walk up to a lamp,
+  and the ground and grass no longer pay for real lights at night. The three real lamp lights (for
+  characters, benches and trees) now fade with distance instead of jumping between lamps.
+- Running is faster (4.3 m/s instead of 3.1) and uses a running recording (`run_fast_01`) on top of the
+  jog, so the steps match the speed.
+- Sterowanie lists the keys in groups (chodzenie, kamera, ty, ogród) and includes jumping and help.
 - Lighter on the graphics card again, with the same look: the ground reads only the textures that are
   really under each pixel and skips their relief beyond 70 m, far grass keeps fewer but wider blades,
   light shafts stop working while the sun is behind you or hidden by clouds, and edge smoothing uses the
