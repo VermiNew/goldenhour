@@ -63,11 +63,48 @@ required, we credit the authors anyway.
 | `leafy_grass` | texture | Lawn and meadow ground | Leafy Grass: Charlotte Baglioni | [Poly Haven](https://polyhaven.com/a/leafy_grass) | CC0 1.0 |
 <!-- assets:end -->
 
+### Characters and movements
+
+Built by `npm run avatars` (`tools/avatars/build.mjs`) from the
+[Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), pinned to
+one commit. MIT licence: the licence text ships next to the files as
+`public/assets/avatars/LICENSE-Rocketbox.md`. Converted with FBX2glTF (npm `fbx2gltf`,
+BSD-3-Clause, a build tool only: nothing of it ships).
+
+<!-- avatars:start -->
+| Asset | Kind | Used for | Author | Source | Licence |
+| --- | --- | --- | --- | --- | --- |
+| `Female_Adult_01` | character | Różowa koszula | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01) | MIT |
+| `Female_Adult_02` | character | Biały sweter | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_02) | MIT |
+| `Female_Adult_04` | character | Skórzana kurtka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_04) | MIT |
+| `Female_Adult_05` | character | Różowa marynarka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_05) | MIT |
+| `Female_Adult_07` | character | Brązowa kurtka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_07) | MIT |
+| `Female_Adult_08` | character | Szara koszulka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_08) | MIT |
+| `Female_Adult_09` | character | Długi kardigan | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_09) | MIT |
+| `Female_Adult_12` | character | Bluza z kapturem | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_12) | MIT |
+| `Female_Adult_13` | character | Szara kamizelka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_13) | MIT |
+| `Female_Adult_14` | character | Beżowy sweter | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_14) | MIT |
+| `Female_Adult_15` | character | Niebieska koszula | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_15) | MIT |
+| `Female_Adult_17` | character | Zielona koszulka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_17) | MIT |
+| `Male_Adult_01` | character | Koszulka w paski | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_01) | MIT |
+| `Male_Adult_02` | character | Jasny sweter | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02) | MIT |
+| `Male_Adult_04` | character | Kurtka z kapturem | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04) | MIT |
+| `Male_Adult_06` | character | Czerwona bluzka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_06) | MIT |
+| `Male_Adult_07` | character | Szara marynarka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_07) | MIT |
+| `Male_Adult_08` | character | Błękitna koszula | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_08) | MIT |
+| `Male_Adult_09` | character | Granatowa koszulka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_09) | MIT |
+| `Male_Adult_10` | character | Czerwona bluza | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_10) | MIT |
+| `Male_Adult_11` | character | Ciemna koszula | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_11) | MIT |
+| `Male_Adult_12` | character | Kurtka dżinsowa | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_12) | MIT |
+| `Male_Adult_16` | character | Niebieska koszulka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_16) | MIT |
+| `Male_Adult_17` | character | Sportowa bluza | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_17) | MIT |
+| `animations-f`, `animations-m` | movements | idle, idle_look, walk_slow, walk, run, sit_down, sit, stand_up, wave, talk, clap | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations) | MIT |
+<!-- avatars:end -->
+
 ## Planned (checked, not in the repository yet)
 
 | Source | What for | Licence | Obligations |
 | --- | --- | --- | --- |
-| [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | characters, facial blendshapes, idle and sitting animations | MIT | ship the MIT licence text |
 | [100STYLE](https://zenodo.org/record/8127870) | motion-captured walking and running | CC BY 4.0 | credit the dataset authors (Ian Mason, Sebastian Starke and co-authors) in the credits and here |
 | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) | extra animations | CC0 1.0 | none |
 | [Quaternius Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) | character candidate | CC0 1.0 | none |

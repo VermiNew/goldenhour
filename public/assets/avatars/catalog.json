@@ -1,0 +1,299 @@
+{
+  "source": {
+    "name": "Microsoft Rocketbox Avatar Library",
+    "repository": "https://github.com/microsoft/Microsoft-Rocketbox",
+    "commit": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2020 Microsoft"
+  },
+  "avatars": [
+    {
+      "id": "Female_Adult_01",
+      "sex": "f",
+      "label": "Różowa koszula",
+      "model": "Female_Adult_01.glb",
+      "picture": "Female_Adult_01.webp"
+    },
+    {
+      "id": "Female_Adult_02",
+      "sex": "f",
+      "label": "Biały sweter",
+      "model": "Female_Adult_02.glb",
+      "picture": "Female_Adult_02.webp"
+    },
+    {
+      "id": "Female_Adult_04",
+      "sex": "f",
+      "label": "Skórzana kurtka",
+      "model": "Female_Adult_04.glb",
+      "picture": "Female_Adult_04.webp"
+    },
+    {
+      "id": "Female_Adult_05",
+      "sex": "f",
+      "label": "Różowa marynarka",
+      "model": "Female_Adult_05.glb",
+      "picture": "Female_Adult_05.webp"
+    },
+    {
+      "id": "Female_Adult_07",
+      "sex": "f",
+      "label": "Brązowa kurtka",
+      "model": "Female_Adult_07.glb",
+      "picture": "Female_Adult_07.webp"
+    },
+    {
+      "id": "Female_Adult_08",
+      "sex": "f",
+      "label": "Szara koszulka",
+      "model": "Female_Adult_08.glb",
+      "picture": "Female_Adult_08.webp"
+    },
+    {
+      "id": "Female_Adult_09",
+      "sex": "f",
+      "label": "Długi kardigan",
+      "model": "Female_Adult_09.glb",
+      "picture": "Female_Adult_09.webp"
+    },
+    {
+      "id": "Female_Adult_12",
+      "sex": "f",
+      "label": "Bluza z kapturem",
+      "model": "Female_Adult_12.glb",
+      "picture": "Female_Adult_12.webp"
+    },
+    {
+      "id": "Female_Adult_13",
+      "sex": "f",
+      "label": "Szara kamizelka",
+      "model": "Female_Adult_13.glb",
+      "picture": "Female_Adult_13.webp"
+    },
+    {
+      "id": "Female_Adult_14",
+      "sex": "f",
+      "label": "Beżowy sweter",
+      "model": "Female_Adult_14.glb",
+      "picture": "Female_Adult_14.webp"
+    },
+    {
+      "id": "Female_Adult_15",
+      "sex": "f",
+      "label": "Niebieska koszula",
+      "model": "Female_Adult_15.glb",
+      "picture": "Female_Adult_15.webp"
+    },
+    {
+      "id": "Female_Adult_17",
+      "sex": "f",
+      "label": "Zielona koszulka",
+      "model": "Female_Adult_17.glb",
+      "picture": "Female_Adult_17.webp"
+    },
+    {
+      "id": "Male_Adult_01",
+      "sex": "m",
+      "label": "Koszulka w paski",
+      "model": "Male_Adult_01.glb",
+      "picture": "Male_Adult_01.webp"
+    },
+    {
+      "id": "Male_Adult_02",
+      "sex": "m",
+      "label": "Jasny sweter",
+      "model": "Male_Adult_02.glb",
+      "picture": "Male_Adult_02.webp"
+    },
+    {
+      "id": "Male_Adult_04",
+      "sex": "m",
+      "label": "Kurtka z kapturem",
+      "model": "Male_Adult_04.glb",
+      "picture": "Male_Adult_04.webp"
+    },
+    {
+      "id": "Male_Adult_06",
+      "sex": "m",
+      "label": "Czerwona bluzka",
+      "model": "Male_Adult_06.glb",
+      "picture": "Male_Adult_06.webp"
+    },
+    {
+      "id": "Male_Adult_07",
+      "sex": "m",
+      "label": "Szara marynarka",
+      "model": "Male_Adult_07.glb",
+      "picture": "Male_Adult_07.webp"
+    },
+    {
+      "id": "Male_Adult_08",
+      "sex": "m",
+      "label": "Błękitna koszula",
+      "model": "Male_Adult_08.glb",
+      "picture": "Male_Adult_08.webp"
+    },
+    {
+      "id": "Male_Adult_09",
+      "sex": "m",
+      "label": "Granatowa koszulka",
+      "model": "Male_Adult_09.glb",
+      "picture": "Male_Adult_09.webp"
+    },
+    {
+      "id": "Male_Adult_10",
+      "sex": "m",
+      "label": "Czerwona bluza",
+      "model": "Male_Adult_10.glb",
+      "picture": "Male_Adult_10.webp"
+    },
+    {
+      "id": "Male_Adult_11",
+      "sex": "m",
+      "label": "Ciemna koszula",
+      "model": "Male_Adult_11.glb",
+      "picture": "Male_Adult_11.webp"
+    },
+    {
+      "id": "Male_Adult_12",
+      "sex": "m",
+      "label": "Kurtka dżinsowa",
+      "model": "Male_Adult_12.glb",
+      "picture": "Male_Adult_12.webp"
+    },
+    {
+      "id": "Male_Adult_16",
+      "sex": "m",
+      "label": "Niebieska koszulka",
+      "model": "Male_Adult_16.glb",
+      "picture": "Male_Adult_16.webp"
+    },
+    {
+      "id": "Male_Adult_17",
+      "sex": "m",
+      "label": "Sportowa bluza",
+      "model": "Male_Adult_17.glb",
+      "picture": "Male_Adult_17.webp"
+    }
+  ],
+  "animations": {
+    "f": "animations-f.glb",
+    "m": "animations-m.glb"
+  },
+  "clips": {
+    "f": {
+      "idle": {
+        "loop": true,
+        "speed": 0,
+        "duration": 15.5
+      },
+      "idle_look": {
+        "loop": true,
+        "speed": 0,
+        "duration": 4.458
+      },
+      "walk_slow": {
+        "loop": true,
+        "speed": 0.926,
+        "duration": 1.375
+      },
+      "walk": {
+        "loop": true,
+        "speed": 1.21,
+        "duration": 1.167
+      },
+      "run": {
+        "loop": true,
+        "speed": 2.269,
+        "duration": 0.833
+      },
+      "sit_down": {
+        "loop": false,
+        "speed": 0,
+        "duration": 4.875
+      },
+      "sit": {
+        "loop": true,
+        "speed": 0,
+        "duration": 33.208
+      },
+      "stand_up": {
+        "loop": false,
+        "speed": 0,
+        "duration": 3.333
+      },
+      "wave": {
+        "loop": false,
+        "speed": 0,
+        "duration": 5.5
+      },
+      "talk": {
+        "loop": true,
+        "speed": 0,
+        "duration": 27.5
+      },
+      "clap": {
+        "loop": false,
+        "speed": 0,
+        "duration": 15.917
+      }
+    },
+    "m": {
+      "idle": {
+        "loop": true,
+        "speed": 0,
+        "duration": 11.667
+      },
+      "idle_look": {
+        "loop": true,
+        "speed": 0,
+        "duration": 4.625
+      },
+      "walk_slow": {
+        "loop": true,
+        "speed": 0.696,
+        "duration": 1.542
+      },
+      "walk": {
+        "loop": true,
+        "speed": 1.018,
+        "duration": 1.167
+      },
+      "run": {
+        "loop": true,
+        "speed": 2.413,
+        "duration": 0.75
+      },
+      "sit_down": {
+        "loop": false,
+        "speed": 0,
+        "duration": 2.875
+      },
+      "sit": {
+        "loop": true,
+        "speed": 0,
+        "duration": 36.083
+      },
+      "stand_up": {
+        "loop": false,
+        "speed": 0,
+        "duration": 2.5
+      },
+      "wave": {
+        "loop": false,
+        "speed": 0,
+        "duration": 2.833
+      },
+      "talk": {
+        "loop": true,
+        "speed": 0,
+        "duration": 32.333
+      },
+      "clap": {
+        "loop": false,
+        "speed": 0,
+        "duration": 7
+      }
+    }
+  }
+}
