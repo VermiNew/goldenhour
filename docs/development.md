@@ -38,10 +38,15 @@ Never copy a model or texture into `public/assets/` by hand. Add it to
 source into `.cache/` (git-ignored), optimizes it and updates
 `docs/assets-and-licenses.md`, so the licence register never falls behind.
 
+Every model is written twice: `<id>.glb` for up close and `<id>.far.glb` (a quarter of
+the triangles, 256 px textures) for farther away. `src/world/props.ts` swaps them per
+placement. Manifest fields: `simplify` and `error` for the near copy, `far` and
+`farError` for the far one.
+
 ## Looking at the garden
 
 - `?preset=low|medium|high|ultra` picks a graphics preset for the visit; `1`–`4` switch it live.
-- `?shot=0..5` starts at a fixed viewpoint, `?time=12.5` freezes the wind.
+- `?shot=0..6` starts at a fixed viewpoint (6 is the pond, for its reflections), `?time=12.5` freezes the wind.
 - `npm run shots -- --preset=high --shots=0,1,3` takes screenshots of a running `npm run dev`
   into `shots/` (git-ignored), and prints draw calls and triangles per frame. Set `CHROME=` to the
   browser's path if it is not `/usr/bin/google-chrome`. Without a graphics card the browser draws in
@@ -55,3 +60,12 @@ source into `.cache/` (git-ignored), optimizes it and updates
   decoding in `src/world/sky.ts` must use the same exposure as the manifest entry.
 - The wet-soil darkening in the ground shader is limited to the pond's surroundings; without that,
   every dip of the meadow below the water level turned shiny.
+- Poly Haven's scanned models have their textures in many small islands, so almost every vertex
+  sits on a UV seam and the simplifier removes nothing. `build.mjs` passes meshoptimizer's
+  `Permissive` flag, which lets it collapse across seams within the error limit.
+- `modular_street_seating` is a kit (bench, stool, loose frame connectors side by side).
+  `KIT_PARTS` in `src/world/props.ts` keeps only the two-seat bench.
+- Grass blades take most of their normal from the ground. Facing the low sun side-on, they caught
+  several times the ground's light and the meadow turned straw-yellow; their sky reflection is cut
+  for the same reason.
+- `renderer.info` is reset before the world updates, because the pond's reflection is drawn there.

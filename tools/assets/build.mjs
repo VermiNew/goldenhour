@@ -170,11 +170,37 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
   'meshopt.encoder': MeshoptEncoder,
 });
 
+/*
+  Every model is written twice: <id>.glb for up close, and <id>.far.glb, a much
+  lighter copy (fewer triangles, 256 px textures) for when it is more than a few
+  tens of metres away. The game swaps between them per placement.
+  Manifest fields: simplify (near ratio), error (near error limit, default
+  0.002), far (far ratio relative to the near one, default 0.25), farError
+  (default 0.05).
+*/
+/*
+  Poly Haven's scanned models have their textures unwrapped into many small
+  islands, so almost every vertex sits on a UV seam, and a simplifier that never
+  crosses seams cannot remove anything. "Permissive" lets it collapse across
+  seams while staying inside the error limit.
+*/
+const simplifierWith = extra => ({
+  ...MeshoptSimplifier,
+  ready: MeshoptSimplifier.ready,
+  simplify: (indices, positions, stride, target, error, flags) =>
+    MeshoptSimplifier.simplify(indices, positions, stride, target, error, [...flags, ...extra]),
+});
+// The far copy may also drop tiny loose pieces (single leaf cards, pebbles) that vanish at a distance anyway.
+const simplifiers = { near: simplifierWith(['Permissive']), far: simplifierWith(['Permissive', 'Prune']) };
+
 async function buildModel(entry) {
   const { id } = entry;
   const info = await getJson(`${API}/info/${id}`);
-  const out = join(outDir, 'models', `${id}.glb`);
-  if (force || !existsSync(out)) {
+  const outs = {
+    near: join(outDir, 'models', `${id}.glb`),
+    far: join(outDir, 'models', `${id}.far.glb`),
+  };
+  if (force || !existsSync(outs.near) || !existsSync(outs.far)) {
     const files = await getJson(`${API}/files/${id}`);
     const gltf = files.gltf[entry.res].gltf;
     const dir = join(cacheDir, 'models', id, entry.res);
@@ -184,24 +210,30 @@ async function buildModel(entry) {
 
     await MeshoptSimplifier.ready;
     await MeshoptEncoder.ready;
-    const doc = await io.read(gltfPath);
-    const transforms = [dedup(), weld(), prune()];
-    if (entry.simplify && entry.simplify < 1) {
-      transforms.push(simplify({ simplifier: MeshoptSimplifier, ratio: entry.simplify, error: 0.002, lockBorder: true }));
+    const levels = {
+      near: { ratio: entry.simplify ?? 1, error: entry.error ?? 0.002, texture: entry.maxTexture, lockBorder: true },
+      far: { ratio: (entry.simplify ?? 1) * (entry.far ?? 0.25), error: entry.farError ?? 0.05, texture: Math.min(256, entry.maxTexture), lockBorder: false },
+    };
+    for (const [level, opt] of Object.entries(levels)) {
+      const doc = await io.read(gltfPath);
+      const transforms = [dedup(), weld(), prune()];
+      if (opt.ratio < 1) {
+        transforms.push(simplify({ simplifier: simplifiers[level], ratio: opt.ratio, error: opt.error, lockBorder: opt.lockBorder }));
+      }
+      transforms.push(
+        resample(),
+        textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [opt.texture, opt.texture], quality: 88 }),
+        prune(),
+        meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
+      );
+      await doc.transform(...transforms);
+      mkdirSync(dirname(outs[level]), { recursive: true });
+      await io.write(outs[level], doc);
     }
-    transforms.push(
-      resample(),
-      textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [entry.maxTexture, entry.maxTexture], quality: 88 }),
-      prune(),
-      meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
-    );
-    await doc.transform(...transforms);
-    mkdirSync(dirname(out), { recursive: true });
-    await io.write(out, doc);
   }
   record('model', id, info, entry.use);
-  const kb = Math.round(readFileSync(out).length / 1024);
-  log(`✓ model ${id} (${kb} KB)`);
+  const kb = Math.round((readFileSync(outs.near).length + readFileSync(outs.far).length) / 1024);
+  log(`✓ model ${id} (${kb} KB, near + far)`);
 }
 
 // ---------------------------------------------------------------- Register
