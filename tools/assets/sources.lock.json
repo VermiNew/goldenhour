@@ -1,0 +1,277 @@
+{
+  "hdri/kloppenheim_06_puresky": {
+    "name": "Kloppenheim 06 (Pure Sky)",
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "source": "https://polyhaven.com/a/kloppenheim_06_puresky",
+    "license": "CC0-1.0",
+    "use": "Golden hour sky and image-based lighting",
+    "filesHash": "32a160eb0580bedda5929ba831209105e1e24947"
+  },
+  "model/boulder_01": {
+    "name": "Boulder 01",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/boulder_01",
+    "license": "CC0-1.0",
+    "use": "Boulder on the hill",
+    "filesHash": "83e2b16d6a089f8077d3eebe0462615c2ba0e7f6"
+  },
+  "model/concrete_cat_statue": {
+    "name": "Concrete Cat Statue",
+    "authors": [
+      "Rico Cilliers",
+      "Riley Queen"
+    ],
+    "source": "https://polyhaven.com/a/concrete_cat_statue",
+    "license": "CC0-1.0",
+    "use": "Cat statue in a flowerbed",
+    "filesHash": "5f3785e43dd475d06772cd5c57d202e22f978c22"
+  },
+  "model/dandelion_01": {
+    "name": "Dandelion 01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/dandelion_01",
+    "license": "CC0-1.0",
+    "use": "Dandelions in the meadow",
+    "filesHash": "1aaae5d9ce759a84e3b9d381821c8647cefa7a85"
+  },
+  "model/fern_02": {
+    "name": "Fern 02",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/fern_02",
+    "license": "CC0-1.0",
+    "use": "Ferns in the shade",
+    "filesHash": "36e2a53d7f23f422640ad368c1f27745de2fef82"
+  },
+  "model/modular_street_seating": {
+    "name": "Modular Street Seating",
+    "authors": [
+      "Stuart Attenborrow"
+    ],
+    "source": "https://polyhaven.com/a/modular_street_seating",
+    "license": "CC0-1.0",
+    "use": "Park benches",
+    "filesHash": "95d5a9ba8bf29d4db6c9089297b8bdb920994f6d"
+  },
+  "model/outdoor_table_chair_set_01": {
+    "name": "Outdoor Table Chair Set 01",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "source": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+    "license": "CC0-1.0",
+    "use": "Table and chairs by the plaza",
+    "filesHash": "6e1e83970732c6c4e9f2056f37cec189cc80adc5"
+  },
+  "model/periwinkle_plant": {
+    "name": "Periwinkle Plant",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "source": "https://polyhaven.com/a/periwinkle_plant",
+    "license": "CC0-1.0",
+    "use": "Ground flowers",
+    "filesHash": "914403d31fda1dc15ff457e71e96ab7476134019"
+  },
+  "model/planter_box_01": {
+    "name": "Planter Box 01",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "source": "https://polyhaven.com/a/planter_box_01",
+    "license": "CC0-1.0",
+    "use": "Planter boxes",
+    "filesHash": "e3e14427dcd99e4141916fa2a581509036657015"
+  },
+  "model/potted_plant_01": {
+    "name": "Potted Plant 01",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/potted_plant_01",
+    "license": "CC0-1.0",
+    "use": "Potted plants on the plaza",
+    "filesHash": "9fa70d49cb125b1b74e3aeddef22253ba2db060b"
+  },
+  "model/rock_07": {
+    "name": "Rock 07",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "source": "https://polyhaven.com/a/rock_07",
+    "license": "CC0-1.0",
+    "use": "Rocks",
+    "filesHash": "dd2ca74801cd50ae5f510331cbb86e4b76b05801"
+  },
+  "model/rock_09": {
+    "name": "Rock 09",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "source": "https://polyhaven.com/a/rock_09",
+    "license": "CC0-1.0",
+    "use": "Rocks",
+    "filesHash": "1560e10c5800cc570d6e0a692fb5300443f72156"
+  },
+  "model/rock_moss_set_01": {
+    "name": "Rock Moss Set 01",
+    "authors": [
+      "Kless Gyzen"
+    ],
+    "source": "https://polyhaven.com/a/rock_moss_set_01",
+    "license": "CC0-1.0",
+    "use": "Stones around the pond",
+    "filesHash": "3d61828e10ef81512a639c8064c9a51a75165b5a"
+  },
+  "model/shrub_01": {
+    "name": "Shrub 01",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/shrub_01",
+    "license": "CC0-1.0",
+    "use": "Flowerbed plants",
+    "filesHash": "b962e00abd51cece23b2878ce436f9a5b3c36729"
+  },
+  "model/shrub_02": {
+    "name": "Shrub 02",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/shrub_02",
+    "license": "CC0-1.0",
+    "use": "Flowerbed plants",
+    "filesHash": "b8a0252030e27a0d209db5e564cd6aa62e2bb9db"
+  },
+  "model/shrub_03": {
+    "name": "Shrub 03",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/shrub_03",
+    "license": "CC0-1.0",
+    "use": "Flowerbed plants",
+    "filesHash": "54def63266ae691c3656edadb07e137996c6dde7"
+  },
+  "model/shrub_04": {
+    "name": "Shrub 04",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/shrub_04",
+    "license": "CC0-1.0",
+    "use": "Flowerbed plants",
+    "filesHash": "e2ec49df49d4a6ee25e245f493249e07a42a9b7d"
+  },
+  "model/shrub_sorrel_01": {
+    "name": "Shrub Sorrel 01",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/shrub_sorrel_01",
+    "license": "CC0-1.0",
+    "use": "Pink flowers",
+    "filesHash": "65530d7157644eab84ae2b32da08acd26efa07f6"
+  },
+  "model/stone_fire_pit": {
+    "name": "Stone Fire Pit",
+    "authors": [
+      "Sebastian Platen"
+    ],
+    "source": "https://polyhaven.com/a/stone_fire_pit",
+    "license": "CC0-1.0",
+    "use": "Fire pit corner",
+    "filesHash": "db8f04edd02bcfd3bae277fe17f585be17f7c7d9"
+  },
+  "model/street_lamp_02": {
+    "name": "Street Lamp 02",
+    "authors": [
+      "Josh Dean"
+    ],
+    "source": "https://polyhaven.com/a/street_lamp_02",
+    "license": "CC0-1.0",
+    "use": "Lanterns along the paths",
+    "filesHash": "2128f871d76c756f6779cac3286443d21eb9b40f"
+  },
+  "model/tree_stump_01": {
+    "name": "Tree Stump 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "source": "https://polyhaven.com/a/tree_stump_01",
+    "license": "CC0-1.0",
+    "use": "Tree stump in the grove",
+    "filesHash": "a61e4018508b545a75a5a705d54d5de8e9c8df9f"
+  },
+  "model/watering_can_metal_01": {
+    "name": "Watering Can Metal 01",
+    "authors": [
+      "Charles Nderitu"
+    ],
+    "source": "https://polyhaven.com/a/watering_can_metal_01",
+    "license": "CC0-1.0",
+    "use": "Watering can by the planters",
+    "filesHash": "2418aec52e5fa408b1cbc23701f8ce1eac860bc6"
+  },
+  "model/wooden_picnic_table": {
+    "name": "Wooden Picnic Table",
+    "authors": [
+      "Ulan Cabanilla"
+    ],
+    "source": "https://polyhaven.com/a/wooden_picnic_table",
+    "license": "CC0-1.0",
+    "use": "Picnic table on the lawn",
+    "filesHash": "56962f92a441625ad0afd4cc2e1ae405035a86ea"
+  },
+  "texture/brown_mud_leaves_01": {
+    "name": "Brown Mud Leaves 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "source": "https://polyhaven.com/a/brown_mud_leaves_01",
+    "license": "CC0-1.0",
+    "use": "Ground under trees and in the grove",
+    "filesHash": "7b74cea31de3b88001ff3bd7b8c01b88a7a58cf0"
+  },
+  "texture/forrest_ground_01": {
+    "name": "Forest Ground 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "source": "https://polyhaven.com/a/forrest_ground_01",
+    "license": "CC0-1.0",
+    "use": "Soil under the lawn",
+    "filesHash": "ea3ef3539e362d9a9ffa409ecd467d08028569d5"
+  },
+  "texture/gravel_floor": {
+    "name": "Gravel Floor",
+    "authors": [
+      "Jenelle van Heerden",
+      "Matterfield"
+    ],
+    "source": "https://polyhaven.com/a/gravel_floor",
+    "license": "CC0-1.0",
+    "use": "Garden paths",
+    "filesHash": "88754f2598990c0849176de944b0745ed569b018"
+  },
+  "texture/grey_stone_path": {
+    "name": "Grey Stone Path",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "source": "https://polyhaven.com/a/grey_stone_path",
+    "license": "CC0-1.0",
+    "use": "Stone plaza by the pond",
+    "filesHash": "f79d3ec5a4c550b4cf7f0ce825564f4dca011317"
+  }
+}

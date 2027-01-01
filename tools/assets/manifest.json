@@ -1,0 +1,36 @@
+{
+  "$comment": "Every third-party asset the game ships. `npm run assets` downloads what is missing into .cache/, optimizes it into public/assets/ and regenerates the register in docs/assets-and-licenses.md. Add an entry here instead of copying files by hand.",
+  "hdris": [
+    { "id": "kloppenheim_06_puresky", "env": "1k", "sky": "4k", "skyWidth": 4096, "exposure": 0.85, "use": "Golden hour sky and image-based lighting" }
+  ],
+  "textures": [
+    { "id": "forrest_ground_01", "res": "2k", "size": 1024, "use": "Soil under the lawn" },
+    { "id": "gravel_floor", "res": "2k", "size": 1024, "use": "Garden paths" },
+    { "id": "brown_mud_leaves_01", "res": "2k", "size": 1024, "use": "Ground under trees and in the grove" },
+    { "id": "grey_stone_path", "res": "2k", "size": 1024, "use": "Stone plaza by the pond" }
+  ],
+  "models": [
+    { "id": "modular_street_seating", "res": "1k", "maxTexture": 1024, "use": "Park benches" },
+    { "id": "wooden_picnic_table", "res": "1k", "maxTexture": 1024, "use": "Picnic table on the lawn" },
+    { "id": "outdoor_table_chair_set_01", "res": "1k", "maxTexture": 1024, "use": "Table and chairs by the plaza" },
+    { "id": "street_lamp_02", "res": "1k", "maxTexture": 1024, "use": "Lanterns along the paths" },
+    { "id": "rock_moss_set_01", "res": "1k", "maxTexture": 1024, "simplify": 0.35, "use": "Stones around the pond" },
+    { "id": "rock_07", "res": "1k", "maxTexture": 1024, "simplify": 0.5, "use": "Rocks" },
+    { "id": "rock_09", "res": "1k", "maxTexture": 1024, "simplify": 0.5, "use": "Rocks" },
+    { "id": "boulder_01", "res": "1k", "maxTexture": 1024, "simplify": 0.1, "use": "Boulder on the hill" },
+    { "id": "tree_stump_01", "res": "1k", "maxTexture": 1024, "simplify": 0.3, "use": "Tree stump in the grove" },
+    { "id": "stone_fire_pit", "res": "1k", "maxTexture": 1024, "use": "Fire pit corner" },
+    { "id": "concrete_cat_statue", "res": "1k", "maxTexture": 1024, "use": "Cat statue in a flowerbed" },
+    { "id": "watering_can_metal_01", "res": "1k", "maxTexture": 512, "use": "Watering can by the planters" },
+    { "id": "planter_box_01", "res": "1k", "maxTexture": 1024, "use": "Planter boxes" },
+    { "id": "potted_plant_01", "res": "1k", "maxTexture": 1024, "simplify": 0.35, "use": "Potted plants on the plaza" },
+    { "id": "shrub_01", "res": "1k", "maxTexture": 1024, "simplify": 0.12, "use": "Flowerbed plants" },
+    { "id": "shrub_02", "res": "1k", "maxTexture": 1024, "simplify": 0.4, "use": "Flowerbed plants" },
+    { "id": "shrub_03", "res": "1k", "maxTexture": 1024, "use": "Flowerbed plants" },
+    { "id": "shrub_04", "res": "1k", "maxTexture": 1024, "simplify": 0.4, "use": "Flowerbed plants" },
+    { "id": "shrub_sorrel_01", "res": "1k", "maxTexture": 1024, "use": "Pink flowers" },
+    { "id": "periwinkle_plant", "res": "1k", "maxTexture": 1024, "simplify": 0.3, "use": "Ground flowers" },
+    { "id": "fern_02", "res": "1k", "maxTexture": 1024, "use": "Ferns in the shade" },
+    { "id": "dandelion_01", "res": "1k", "maxTexture": 1024, "simplify": 0.3, "use": "Dandelions in the meadow" }
+  ]
+}

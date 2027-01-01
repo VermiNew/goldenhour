@@ -1,0 +1,238 @@
+/*
+  `npm run assets`: builds every third-party asset the game ships.
+
+  1. Reads tools/assets/manifest.json (the list of assets and how to prepare them).
+  2. Downloads what is missing from Poly Haven into .cache/polyhaven/ (git-ignored),
+     checking each file against the md5 the Poly Haven API reports.
+  3. Writes the optimized files into public/assets/:
+     - sky/<id>-env.hdr    small HDR for image-based lighting,
+     - sky/<id>-sky.jpg    large sky for the background, HDR packed into 8 bits
+                           (see src/world/sky.ts for the decoding),
+     - textures/<id>/{color,normal,arm}.webp,
+     - models/<id>.glb     welded, simplified where asked, WebP textures, meshopt-compressed.
+  4. Records author, licence and source of each asset in tools/assets/sources.lock.json
+     and regenerates the asset table in docs/assets-and-licenses.md.
+
+  Flags: --only=<id>[,<id>] rebuilds only those assets; --force re-optimizes even when
+  the output already exists.
+*/
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { dedup, meshopt, prune, resample, simplify, textureCompress, weld } from '@gltf-transform/functions';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import sharp from 'sharp';
+import { FloatType } from 'three';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const cacheDir = join(root, '.cache', 'polyhaven');
+const outDir = join(root, 'public', 'assets');
+const lockPath = join(root, 'tools', 'assets', 'sources.lock.json');
+const registerPath = join(root, 'docs', 'assets-and-licenses.md');
+
+const args = new Map(process.argv.slice(2).map(a => {
+  const [k, v] = a.replace(/^--/, '').split('=');
+  return [k, v ?? 'true'];
+}));
+const only = args.has('only') ? new Set(args.get('only').split(',')) : null;
+const force = args.has('force');
+
+const manifest = JSON.parse(readFileSync(join(root, 'tools', 'assets', 'manifest.json'), 'utf8'));
+const lock = existsSync(lockPath) ? JSON.parse(readFileSync(lockPath, 'utf8')) : {};
+
+const API = 'https://api.polyhaven.com';
+
+async function getJson(url) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      return await res.json();
+    } catch (err) {
+      if (attempt >= 3) throw new Error(`GET ${url}: ${err.message}`);
+      await new Promise(r => setTimeout(r, 1000 * attempt));
+    }
+  }
+}
+
+const md5 = buf => createHash('md5').update(buf).digest('hex');
+
+/** Downloads `file` ({url, md5}) to `dest` unless a file with the same md5 is already there. */
+async function download(file, dest) {
+  if (existsSync(dest) && md5(readFileSync(dest)) === file.md5) return readFileSync(dest);
+  mkdirSync(dirname(dest), { recursive: true });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(file.url);
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (file.md5 && md5(buf) !== file.md5) throw new Error('md5 mismatch');
+      writeFileSync(dest, buf);
+      return buf;
+    } catch (err) {
+      if (attempt >= 3) throw new Error(`download ${file.url}: ${err.message}`);
+      await new Promise(r => setTimeout(r, 1500 * attempt));
+    }
+  }
+}
+
+function record(kind, id, info, use) {
+  lock[`${kind}/${id}`] = {
+    name: info.name,
+    authors: Object.keys(info.authors ?? {}),
+    source: `https://polyhaven.com/a/${id}`,
+    license: 'CC0-1.0',
+    use,
+    filesHash: info.files_hash,
+  };
+}
+
+const wanted = id => !only || only.has(id);
+const log = msg => console.log(msg);
+
+// ---------------------------------------------------------------- HDRIs
+
+/*
+  The background sky is an HDR image packed into an 8-bit JPEG: each channel is
+  stored as x / (1 + x) in sRGB. The sky shader undoes both steps, so the sky keeps
+  its real brightness (the sun is far brighter than 1) and goes through the same
+  tone mapping as the rest of the scene.
+*/
+function packSky(data, width, height, exposure) {
+  const out = Buffer.alloc(width * height * 3);
+  const toSrgb = c => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  for (let i = 0, j = 0; i < width * height * 4; i += 4, j += 3) {
+    for (let c = 0; c < 3; c++) {
+      const x = Math.max(0, data[i + c] * exposure);
+      out[j + c] = Math.round(Math.min(1, toSrgb(x / (1 + x))) * 255);
+    }
+  }
+  return out;
+}
+
+async function buildHdri(entry) {
+  const { id } = entry;
+  const info = await getJson(`${API}/info/${id}`);
+  const files = await getJson(`${API}/files/${id}`);
+  const envOut = join(outDir, 'sky', `${id}-env.hdr`);
+  const skyOut = join(outDir, 'sky', `${id}-sky.jpg`);
+
+  const envFile = files.hdri[entry.env].hdr;
+  const envBuf = await download(envFile, join(cacheDir, 'hdris', id, `${entry.env}.hdr`));
+  mkdirSync(dirname(envOut), { recursive: true });
+  writeFileSync(envOut, envBuf);
+
+  if (force || !existsSync(skyOut)) {
+    const skyFile = files.hdri[entry.sky].hdr;
+    const skyBuf = await download(skyFile, join(cacheDir, 'hdris', id, `${entry.sky}.hdr`));
+    const loader = new HDRLoader();
+    loader.setDataType(FloatType);
+    const hdr = loader.parse(skyBuf.buffer.slice(skyBuf.byteOffset, skyBuf.byteOffset + skyBuf.byteLength));
+    const packed = packSky(hdr.data, hdr.width, hdr.height, entry.exposure ?? 1);
+    await sharp(packed, { raw: { width: hdr.width, height: hdr.height, channels: 3 } })
+      .resize(entry.skyWidth, entry.skyWidth / 2, { kernel: 'lanczos3' })
+      .jpeg({ quality: 90, chromaSubsampling: '4:4:4', mozjpeg: true })
+      .toFile(skyOut);
+  }
+  record('hdri', id, info, entry.use);
+  log(`✓ hdri ${id}`);
+}
+
+// ---------------------------------------------------------------- Textures
+
+const TEXTURE_MAPS = { color: 'Diffuse', normal: 'nor_gl', arm: 'arm' };
+
+async function buildTexture(entry) {
+  const { id } = entry;
+  const info = await getJson(`${API}/info/${id}`);
+  const files = await getJson(`${API}/files/${id}`);
+  for (const [name, key] of Object.entries(TEXTURE_MAPS)) {
+    const out = join(outDir, 'textures', id, `${name}.webp`);
+    if (!force && existsSync(out)) continue;
+    const file = files[key]?.[entry.res]?.jpg;
+    if (!file) throw new Error(`${id}: no ${key} at ${entry.res}`);
+    const buf = await download(file, join(cacheDir, 'textures', id, `${key}_${entry.res}.jpg`));
+    mkdirSync(dirname(out), { recursive: true });
+    await sharp(buf).resize(entry.size, entry.size, { kernel: 'lanczos3' }).webp({ quality: name === 'color' ? 88 : 92 }).toFile(out);
+  }
+  record('texture', id, info, entry.use);
+  log(`✓ texture ${id}`);
+}
+
+// ---------------------------------------------------------------- Models
+
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+  'meshopt.encoder': MeshoptEncoder,
+});
+
+async function buildModel(entry) {
+  const { id } = entry;
+  const info = await getJson(`${API}/info/${id}`);
+  const out = join(outDir, 'models', `${id}.glb`);
+  if (force || !existsSync(out)) {
+    const files = await getJson(`${API}/files/${id}`);
+    const gltf = files.gltf[entry.res].gltf;
+    const dir = join(cacheDir, 'models', id, entry.res);
+    const gltfPath = join(dir, `${id}.gltf`);
+    await download(gltf, gltfPath);
+    for (const [rel, file] of Object.entries(gltf.include)) await download(file, join(dir, rel));
+
+    await MeshoptSimplifier.ready;
+    await MeshoptEncoder.ready;
+    const doc = await io.read(gltfPath);
+    const transforms = [dedup(), weld(), prune()];
+    if (entry.simplify && entry.simplify < 1) {
+      transforms.push(simplify({ simplifier: MeshoptSimplifier, ratio: entry.simplify, error: 0.002, lockBorder: true }));
+    }
+    transforms.push(
+      resample(),
+      textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [entry.maxTexture, entry.maxTexture], quality: 88 }),
+      prune(),
+      meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
+    );
+    await doc.transform(...transforms);
+    mkdirSync(dirname(out), { recursive: true });
+    await io.write(out, doc);
+  }
+  record('model', id, info, entry.use);
+  const kb = Math.round(readFileSync(out).length / 1024);
+  log(`✓ model ${id} (${kb} KB)`);
+}
+
+// ---------------------------------------------------------------- Register
+
+function writeRegister() {
+  const rows = Object.entries(lock)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, v]) => {
+      const [kind, id] = key.split('/');
+      return `| \`${id}\` | ${kind} | ${v.use} | ${v.name}: ${v.authors.join(', ')} | [Poly Haven](${v.source}) | CC0 1.0 |`;
+    });
+  const table = [
+    '| Asset | Kind | Used for | Name and authors | Source | Licence |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...rows,
+  ].join('\n');
+  const doc = readFileSync(registerPath, 'utf8');
+  const start = '<!-- assets:start -->';
+  const end = '<!-- assets:end -->';
+  const a = doc.indexOf(start);
+  const b = doc.indexOf(end);
+  if (a < 0 || b < 0) throw new Error(`${registerPath}: markers ${start} / ${end} not found`);
+  writeFileSync(registerPath, `${doc.slice(0, a + start.length)}\n${table}\n${doc.slice(b)}`);
+}
+
+// ---------------------------------------------------------------- Main
+
+for (const entry of manifest.hdris) if (wanted(entry.id)) await buildHdri(entry);
+for (const entry of manifest.textures) if (wanted(entry.id)) await buildTexture(entry);
+for (const entry of manifest.models) if (wanted(entry.id)) await buildModel(entry);
+
+writeFileSync(lockPath, `${JSON.stringify(Object.fromEntries(Object.entries(lock).sort()), null, 2)}\n`);
+writeRegister();
+log('✓ register updated: docs/assets-and-licenses.md');

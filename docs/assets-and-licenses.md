@@ -26,11 +26,40 @@ what may be **redistributed in a public repository**, and add it through
 
 ## Third-party assets
 
-Generated from `tools/assets/manifest.json` and `tools/assets/sources.lock.json`
-(none yet). All Poly Haven assets are CC0 1.0 (public domain dedication): no attribution is
+Generated from `tools/assets/manifest.json` and `tools/assets/sources.lock.json`.
+All Poly Haven assets are CC0 1.0 (public domain dedication): no attribution is
 required, we credit the authors anyway.
 
 <!-- assets:start -->
+| Asset | Kind | Used for | Name and authors | Source | Licence |
+| --- | --- | --- | --- | --- | --- |
+| `kloppenheim_06_puresky` | hdri | Golden hour sky and image-based lighting | Kloppenheim 06 (Pure Sky): Greg Zaal, Jarod Guest | [Poly Haven](https://polyhaven.com/a/kloppenheim_06_puresky) | CC0 1.0 |
+| `boulder_01` | model | Boulder on the hill | Boulder 01: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/boulder_01) | CC0 1.0 |
+| `concrete_cat_statue` | model | Cat statue in a flowerbed | Concrete Cat Statue: Rico Cilliers, Riley Queen | [Poly Haven](https://polyhaven.com/a/concrete_cat_statue) | CC0 1.0 |
+| `dandelion_01` | model | Dandelions in the meadow | Dandelion 01: Rob Tuytel, Rico Cilliers | [Poly Haven](https://polyhaven.com/a/dandelion_01) | CC0 1.0 |
+| `fern_02` | model | Ferns in the shade | Fern 02: Rob Tuytel, Rico Cilliers | [Poly Haven](https://polyhaven.com/a/fern_02) | CC0 1.0 |
+| `modular_street_seating` | model | Park benches | Modular Street Seating: Stuart Attenborrow | [Poly Haven](https://polyhaven.com/a/modular_street_seating) | CC0 1.0 |
+| `outdoor_table_chair_set_01` | model | Table and chairs by the plaza | Outdoor Table Chair Set 01: James Ray Cock | [Poly Haven](https://polyhaven.com/a/outdoor_table_chair_set_01) | CC0 1.0 |
+| `periwinkle_plant` | model | Ground flowers | Periwinkle Plant: Amal Kumar | [Poly Haven](https://polyhaven.com/a/periwinkle_plant) | CC0 1.0 |
+| `planter_box_01` | model | Planter boxes | Planter Box 01: James Ray Cock | [Poly Haven](https://polyhaven.com/a/planter_box_01) | CC0 1.0 |
+| `potted_plant_01` | model | Potted plants on the plaza | Potted Plant 01: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/potted_plant_01) | CC0 1.0 |
+| `rock_07` | model | Rocks | Rock 07: Jenelle van Heerden | [Poly Haven](https://polyhaven.com/a/rock_07) | CC0 1.0 |
+| `rock_09` | model | Rocks | Rock 09: Jenelle van Heerden | [Poly Haven](https://polyhaven.com/a/rock_09) | CC0 1.0 |
+| `rock_moss_set_01` | model | Stones around the pond | Rock Moss Set 01: Kless Gyzen | [Poly Haven](https://polyhaven.com/a/rock_moss_set_01) | CC0 1.0 |
+| `shrub_01` | model | Flowerbed plants | Shrub 01: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/shrub_01) | CC0 1.0 |
+| `shrub_02` | model | Flowerbed plants | Shrub 02: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/shrub_02) | CC0 1.0 |
+| `shrub_03` | model | Flowerbed plants | Shrub 03: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/shrub_03) | CC0 1.0 |
+| `shrub_04` | model | Flowerbed plants | Shrub 04: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/shrub_04) | CC0 1.0 |
+| `shrub_sorrel_01` | model | Pink flowers | Shrub Sorrel 01: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/shrub_sorrel_01) | CC0 1.0 |
+| `stone_fire_pit` | model | Fire pit corner | Stone Fire Pit: Sebastian Platen | [Poly Haven](https://polyhaven.com/a/stone_fire_pit) | CC0 1.0 |
+| `street_lamp_02` | model | Lanterns along the paths | Street Lamp 02: Josh Dean | [Poly Haven](https://polyhaven.com/a/street_lamp_02) | CC0 1.0 |
+| `tree_stump_01` | model | Tree stump in the grove | Tree Stump 01: Rob Tuytel | [Poly Haven](https://polyhaven.com/a/tree_stump_01) | CC0 1.0 |
+| `watering_can_metal_01` | model | Watering can by the planters | Watering Can Metal 01: Charles Nderitu | [Poly Haven](https://polyhaven.com/a/watering_can_metal_01) | CC0 1.0 |
+| `wooden_picnic_table` | model | Picnic table on the lawn | Wooden Picnic Table: Ulan Cabanilla | [Poly Haven](https://polyhaven.com/a/wooden_picnic_table) | CC0 1.0 |
+| `brown_mud_leaves_01` | texture | Ground under trees and in the grove | Brown Mud Leaves 01: Rob Tuytel | [Poly Haven](https://polyhaven.com/a/brown_mud_leaves_01) | CC0 1.0 |
+| `forrest_ground_01` | texture | Soil under the lawn | Forest Ground 01: Rob Tuytel | [Poly Haven](https://polyhaven.com/a/forrest_ground_01) | CC0 1.0 |
+| `gravel_floor` | texture | Garden paths | Gravel Floor: Jenelle van Heerden, Matterfield | [Poly Haven](https://polyhaven.com/a/gravel_floor) | CC0 1.0 |
+| `grey_stone_path` | texture | Stone plaza by the pond | Grey Stone Path: Amal Kumar | [Poly Haven](https://polyhaven.com/a/grey_stone_path) | CC0 1.0 |
 <!-- assets:end -->
 
 ## Planned (checked, not in the repository yet)
