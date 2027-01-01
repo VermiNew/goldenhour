@@ -270,7 +270,8 @@ export function createPlayer(
       camera.position.lerp(portraitPos, e);
       camera.quaternion.slerp(portraitQuat, e);
     }
-    const ground = heightAt(camera.position.x, camera.position.z) + 0.35;
+    // High enough above the ground to stay over the meadow's knee-high grass.
+    const ground = heightAt(camera.position.x, camera.position.z) + 0.65;
     if (camera.position.y < ground) camera.position.y = ground;
   };
 
@@ -408,7 +409,8 @@ export function createPlayer(
       if (velocity.lengthSq() < 1e-5) velocity.set(0, 0, 0);
 
       const next = position.clone().addScaledVector(velocity, dt);
-      collide(next);
+      // Walking up to a seat goes right to the bench, inside its solid circles.
+      if (!approach) collide(next);
       if (blocked(next.x, next.z)) {
         // Slide along the water's edge instead of stopping dead.
         const alongX = new THREE.Vector3(next.x, 0, position.z);

@@ -10,7 +10,7 @@
 import { Tree } from '@dgreenheck/ez-tree';
 import * as THREE from 'three';
 import { heightAt } from './terrain.ts';
-import { SUN_AZIMUTH_TARGET, type TreeSpot } from './layout.ts';
+import { SUN_AZIMUTH_TARGET, forestEdge, type TreeSpot } from './layout.ts';
 import { rng } from './noise.ts';
 import { createImpostorForest, type ImpostorSpot } from './impostors.ts';
 
@@ -410,8 +410,7 @@ function createForestBelt(count: number, farLevel: (preset: TreeSpot['preset'], 
     const a = r() * Math.PI * 2;
     // Towards the sun the forest stands farther and lower, so the low sun still shines over it.
     const sunward = Math.max(0, Math.cos(a - SUN_AZIMUTH_TARGET));
-    const inner = 70 + sunward * 70;
-    const d = inner + Math.pow(r(), 0.8) * 34;
+    const d = forestEdge(a) + Math.pow(r(), 0.8) * 34;
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
     // Keep the view down the entrance avenue open.

@@ -142,7 +142,11 @@ All notable changes to Goldenhour are written here. The format follows
   hips sit over the middle of the seat at the right height, with the knees past its front edge.
 - Trees no longer visibly switch to their simpler versions: over a band of a few metres both versions are
   drawn, the new one taking over pixel by pixel (a dithered cross-fade, as games do).
-- The mossy rocks round the pond and the tables are solid: characters walk round them instead of through.
+- The mossy rocks round the pond, the tables and the benches are solid: characters walk round them instead
+  of through or over them (walking up to a seat with `E` still goes right to it).
+- You can no longer walk out of the garden into the forest ring, where trees had no collisions and the far
+  forest's pictures showed up close: the way stops a few metres before the first trees.
+- The camera stays above the meadow's knee-high grass instead of sinking into it.
 
 - Tree shadows disappeared while the pond was on screen: its reflection drew the sun's shadow map with
   its own simpler, shadowless trees. The reflection no longer touches the shadow map, so shadows are the

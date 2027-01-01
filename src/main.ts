@@ -41,7 +41,7 @@ import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
 import { createGrass } from './world/grass.ts';
-import { SPAWN, placements, pondDistance, seats, trees } from './world/layout.ts';
+import { SPAWN, placements, pondDistance, seats, trees, walkable } from './world/layout.ts';
 import { createProps } from './world/props.ts';
 import { createRain } from './world/rain.ts';
 import { createLife } from './world/life.ts';
@@ -193,6 +193,10 @@ async function start(): Promise<void> {
     ...placements()
       .filter(p => p.model in SOLID)
       .map(p => ({ x: p.x, z: p.z, r: SOLID[p.model]! * p.scale })),
+    // Benches: three circles along the seat (the two-seat bench is about 1.9 m long, 0.6 m deep).
+    ...placements()
+      .filter(p => p.model === 'modular_street_seating')
+      .flatMap(p => [-0.6, 0, 0.6].map(lx => ({ x: p.x + lx * Math.cos(p.yaw) - 0.12 * Math.sin(p.yaw), z: p.z - lx * Math.sin(p.yaw) - 0.12 * Math.cos(p.yaw), r: 0.3 }))),
   ];
   const prompt = document.createElement('div');
   prompt.className = 'prompt';
@@ -206,7 +210,8 @@ async function start(): Promise<void> {
     if (p) prompt.innerHTML = PROMPTS[p];
     prompt.toggleAttribute('data-shown', p !== null);
   };
-  const player = createPlayer(camera, canvas, avatar, colliders, (x, z) => pondDistance(x, z) < 0.35, seats(), showPrompt);
+  // The pond and the forest ring are the garden's edges: there the way is blocked (and you slide along).
+  const player = createPlayer(camera, canvas, avatar, colliders, (x, z) => pondDistance(x, z) < 0.35 || !walkable(x, z), seats(), showPrompt);
   const forcedSpeed = params.has('speed') ? Number(params.get('speed')) : null;
   if (params.has('eyes-closed')) avatar.holdEyesClosed(true);
   if (params.has('top') || params.has('bottom')) {

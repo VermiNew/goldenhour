@@ -62,6 +62,23 @@ export const LAWN = { x: 0, z: 2, rx: 21, rz: 16 };
 */
 export const SUN_AZIMUTH_TARGET = Math.atan2(-0.66, -0.75);
 
+/**
+  Where the forest ring begins, metres from the centre, in the direction `angle` (atan2(z, x)):
+  70 m, and up to 140 m towards the low sun, so it still shines over the trees (see trees.ts).
+*/
+export function forestEdge(angle: number): number {
+  return 70 + Math.max(0, Math.cos(angle - SUN_AZIMUTH_TARGET)) * 70;
+}
+
+/**
+  Whether a point is inside the garden's clearing, where people may walk: a few metres short of the
+  forest ring. Further out the forest is made for being seen from the garden (simple trees, then
+  pictures of trees), not for walking in, and the ground's detail ends.
+*/
+export function walkable(x: number, z: number): boolean {
+  return Math.hypot(x, z) < Math.min(forestEdge(Math.atan2(z, x)) - 6, DETAIL_SIZE / 2 - 8);
+}
+
 // ---------------------------------------------------------------- Paths
 
 function catmullRom(control: Vec2[], closed: boolean, spacing: number): Vec2[] {
