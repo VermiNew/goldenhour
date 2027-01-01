@@ -1,0 +1,11 @@
+# Store text with LF line endings; Git converts on checkout where needed.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.ktx2 binary
+*.glb binary
+*.hdr binary
+*.ogg binary
+*.woff2 binary

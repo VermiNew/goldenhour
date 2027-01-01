@@ -1,0 +1,48 @@
+{
+  "name": "goldenhour",
+  "version": "0.1.0",
+  "description": "A quiet 3D garden for meeting the people you miss. Walk together, sit on a bench, talk and hold hands, even when you live hundreds of kilometres apart.",
+  "keywords": [
+    "three.js",
+    "multiplayer",
+    "voice-chat",
+    "webcam",
+    "garden",
+    "typescript",
+    "vite"
+  ],
+  "license": "MIT",
+  "author": "Michał Oślizło (VermiNew)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check.mjs",
+    "unit": "node --experimental-strip-types --test tests/*.test.ts",
+    "verify": "npm run check && npm run unit && npm run build",
+    "assets": "node tools/assets/build.mjs",
+    "shots": "node tools/shots/take.mjs"
+  },
+  "dependencies": {
+    "@dgreenheck/ez-tree": "1.1.0",
+    "n8ao": "2.1.2",
+    "postprocessing": "6.39.7",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "0.188.0",
+    "meshoptimizer": "1.3.0",
+    "sharp": "0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

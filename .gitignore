@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Downloaded asset sources (tools/assets keeps them here before optimizing)
+.cache/
+
+# Screenshots from tools/shots
+shots/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+
+# Local notes for AI agents
+AGENTS.md
+CLAUDE.md
+.claude/
