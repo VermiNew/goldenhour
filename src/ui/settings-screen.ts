@@ -46,7 +46,14 @@ interface SwitchRow {
   set: (v: boolean) => void;
   def: () => boolean;
 }
-type Row = ChipsRow<unknown> | SliderRow | SwitchRow;
+interface ButtonRow {
+  kind: 'button';
+  label: string;
+  hint?: string;
+  text: string;
+  run: () => void;
+}
+type Row = ChipsRow<unknown> | SliderRow | SwitchRow | ButtonRow;
 
 export interface SettingsOptions {
   graphics: () => GraphicsSettings;
@@ -55,12 +62,16 @@ export interface SettingsOptions {
   onControls: (next: ControlSettings) => void;
   interface: () => InterfaceSettings;
   onInterface: (next: InterfaceSettings) => void;
+  onBenchmark: () => void;
   onClose: () => void;
 }
 
 export interface SettingsScreen {
   open(): void;
+  /** Closes and goes back where the screen was opened from. */
   close(): void;
+  /** Closes without going back (another screen takes its place). */
+  hide(): void;
   readonly isOpen: boolean;
 }
 
@@ -132,6 +143,16 @@ export function createSettingsScreen(options: SettingsOptions): SettingsScreen {
           options.onGraphics({ ...presetSettings(v as PresetName), bloom: g().bloom, fov: g().fov });
         },
         def: () => g().base,
+      } as ChipsRow<unknown>,
+      { kind: 'button', label: 'Test wydajności', hint: 'Sprawdza, ile Twój komputer udźwignie, i doradza jakość', text: 'Sprawdź', run: () => options.onBenchmark() },
+      {
+        kind: 'chips',
+        label: 'Limit klatek',
+        hint: 'Mniej klatek to mniej pracy dla komputera',
+        options: [[30, '30'], [45, '45'], [60, '60'], [0, 'Bez limitu']],
+        get: () => g().fpsLimit,
+        set: v => setG('fpsLimit', v as GraphicsSettings['fpsLimit']),
+        def: () => defG('fpsLimit'),
       } as ChipsRow<unknown>,
       { kind: 'slider', label: 'Rozdzielczość obrazu', min: 0.5, max: 1, step: 0.05, format: pct, get: () => g().renderScale, set: v => setG('renderScale', v), def: () => defG('renderScale') },
       {
@@ -248,6 +269,7 @@ export function createSettingsScreen(options: SettingsOptions): SettingsScreen {
       reset.title = 'Przywróć domyślne';
       reset.setAttribute('aria-label', `Przywróć domyślne: ${row.label}`);
       let refresh = () => undefined as void;
+      if (row.kind === 'button') reset.style.visibility = 'hidden';
 
       if (row.kind === 'chips') {
         const group = document.createElement('div');
@@ -300,6 +322,13 @@ export function createSettingsScreen(options: SettingsOptions): SettingsScreen {
           row.set(row.def());
           refreshAll();
         });
+      } else if (row.kind === 'button') {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'button';
+        b.textContent = row.text;
+        b.addEventListener('click', () => row.run());
+        control.append(b);
       } else {
         const wrap = document.createElement('label');
         wrap.className = 'switch';
@@ -327,6 +356,7 @@ export function createSettingsScreen(options: SettingsOptions): SettingsScreen {
   };
   const refreshResets = () => {
     for (const { row, reset } of rowEls) {
+      if (row.kind === 'button') continue;
       const differs = row.kind === 'slider' ? Math.abs(row.get() - row.def()) > 1e-6 : row.get() !== row.def();
       reset.toggleAttribute('data-shown', differs);
       reset.tabIndex = differs ? 0 : -1;
@@ -377,7 +407,7 @@ export function createSettingsScreen(options: SettingsOptions): SettingsScreen {
       requestAnimationFrame(() => root.setAttribute('data-shown', ''));
       tabs.find(t => t.dataset.tab === tab)?.focus();
     },
-    close() {
+    hide() {
       if (!isOpen) return;
       isOpen = false;
       // Focus must not stay inside a closed overlay: its key handler would swallow the game's keys.
@@ -386,6 +416,10 @@ export function createSettingsScreen(options: SettingsOptions): SettingsScreen {
       window.setTimeout(() => {
         if (!isOpen) root.hidden = true;
       }, 220);
+    },
+    close() {
+      if (!isOpen) return;
+      screen.hide();
       options.onClose();
     },
   };

@@ -82,7 +82,20 @@ w ogrodzie cicho albo wcale (ustawienie).
 ## Budżet wydajności
 
 Cel: preset **Wysokie płynnie na GTX 1050 Ti** (60 kl./s w 1080p), Ultra z zapasem na
-mocniejszych kartach, Niskie na grafice zintegrowanej.
+mocniejszych kartach, **Niskie na grafice zintegrowanej Intela 13. generacji** (Iris Xe / UHD).
+
+Gra to dopiero połowa: obok ma się zmieścić **śledzenie ciała z kamerki** (stoisz w pokoju,
+postać robi to samo — głaszcze, przytula). Dlatego świat nie może zjadać całej klatki:
+
+- **Świat: do ok. 10 ms na klatkę** (`FRAME_BUDGET_MS` w `src/render/benchmark.ts`). Przy
+  60 kl./s klatka ma 16,7 ms; reszta to zapas na kamerkę, głos i przeglądarkę. Test
+  wydajności poleca najwyższy preset, który mieści się w tych 10 ms.
+- **Śledzenie (plan):** MediaPipe Pose (`@mediapipe/tasks-vision` 0.10.35, jak w CutWave)
+  w Web Workerze, na procesorze (nie na karcie, która rysuje świat), 15–30 razy na sekundę,
+  tylko gdy gracz włączy kamerkę. Pozy są wygładzane i doklejane do szkieletu postaci, więc
+  rzadsze pomiary nie szarpią ruchem.
+- **Limit klatek 60** domyślnie: mocny komputer nie pali prądu na klatki, których nie widać.
+- **Automatyczna rozdzielczość:** gdy klatek brakuje, obraz jest rysowany mniejszy (do 70%).
 
 | Rzecz | Wysokie | Uwagi |
 | --- | --- | --- |
@@ -92,6 +105,9 @@ mocniejszych kartach, Niskie na grafice zintegrowanej.
 | Cienie | jedna mapa 4096 przy graczu, odświeżana co drugą klatkę (Ultra: co klatkę) | dalej tylko okluzja otoczenia i mgiełka |
 | Okluzja otoczenia | połowa rozdzielczości (Ultra: pełna) | po wygładzeniu N8AO nie widać różnicy |
 | Rozdzielczość | automatyczna: do 70% wybranej, tylko gdy brakuje klatek | wraca, gdy jest stałe 60 |
+| Ziemia | czyta tylko warstwy, które naprawdę są pod pikselem; dalej niż 70 m bez map rzeźby | dalekiej rzeźby i tak nie widać |
+| Trawa | od 1/3 promienia coraz mniej kępek (do 60% mniej), za to szersze | z daleka źdźbło ma 1–2 piksele |
+| Smugi słońca | liczone tylko, gdy słońce jest przed kamerą i nie za chmurami | znikają płynnie |
 | Odbicia w stawie | osobny render sceny w 1/2 rozdzielczości, bez trawy, tylko gdy staw jest na ekranie | tylko Wysokie i Ultra; niżej odbija się samo niebo |
 
 ## Kolejność prac

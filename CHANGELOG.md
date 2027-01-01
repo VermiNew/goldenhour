@@ -62,6 +62,12 @@ All notable changes to Goldenhour are written here. The format follows
   spot, and legs that bend to keep the feet on the hill's slopes.
 - Faces come alive: blinking (sometimes twice), small eye movements, head and eyes turning towards
   someone to look at.
+- "Test wydajności" (Ustawienia → Grafika → Sprawdź): draws the same views with each preset and then
+  without each costly part (grass, trees, shadows, effects, reflection), shows how many milliseconds each
+  takes on this computer, recommends a preset that leaves room for the webcam body tracking, and copies
+  the results to send. On the first visit a short version runs behind the loading screen and picks the preset.
+- "Limit klatek" (30, 45, 60 or none, 60 by default): a faster computer stops at the limit instead of
+  drawing frames nobody sees, so it runs cooler and quieter.
 
 ### Changed
 
@@ -69,9 +75,16 @@ All notable changes to Goldenhour are written here. The format follows
   (new "Najwyższe" keeps it full), the lamps' lights only exist at night (both shader versions are
   compiled at load, so dusk does not stutter), the pond's reflection is drawn only when the pond is on
   screen, sun shadows are redrawn every other frame below Ultra, fewer light shaft samples.
-- "Automatyczna rozdzielczość" (on by default): when the last two seconds ran under 55 frames per second
+- Lighter on the graphics card again, with the same look: the ground reads only the textures that are
+  really under each pixel and skips their relief beyond 70 m, far grass keeps fewer but wider blades,
+  light shafts stop working while the sun is behind you or hidden by clouds, and edge smoothing uses the
+  medium SMAA setting.
+- Presets retuned for 13th-generation Intel integrated graphics: Niskie draws at 70% resolution without
+  glow and with fewer forest trees, Średnie at 85% with less grass, Wysokie with slightly less grass and a
+  smaller shadow area. A saved preset always uses its current values.
+- "Automatyczna rozdzielczość" (on by default): when the last two seconds ran under 92% of the frame limit
   the picture is drawn a little smaller, down to 70% of the chosen resolution, and it goes back up after a
-  while at a steady 60.
+  while at a steady frame rate.
 - The third-person camera follows the character up the hill (it used to aim at the ground's zero
   level) and moves in front of tree trunks instead of through them.
 - Lamps are real 3.9 m cast-iron lampposts (Poly Haven `street_lamp_01`); the old model was a wall lamp

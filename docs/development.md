@@ -104,3 +104,10 @@ relative to the garment's average. To check a mask, overlay it on the body textu
 - The haze chunk (`src/render/atmosphere.ts`) reads the sun from `directionalLights[0]`, so it follows
   the time of day without extra uniforms: keep the sun the first directional light in the scene.
 - Night photos are long exposures and look like dusk; `tint` in `DAY` grades them blue and dark.
+- Timing a frame on the graphics card: `gl.finish()` returns at once in Chrome, so the test in
+  `src/render/benchmark.ts` waits by reading one pixel back (`sync()` in `src/main.ts`). Bind the
+  framebuffer through `renderer.setRenderTarget(null)`, not raw WebGL, or three.js loses track of it.
+- `settingsScreen.close()` goes back to the menu it came from; a screen that takes its place (the
+  performance test) uses `hide()`, or the pause menu opens underneath.
+- Under SwiftShader the performance test takes about ten minutes and its milliseconds only show the
+  order of costs; real numbers come from a real graphics card.

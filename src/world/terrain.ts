@@ -336,9 +336,8 @@ vec2 uvBase = vec2(gp.x, -gp.y);
 vec2 uvS1 = uvBase / 2.8;
 vec2 uvS2 = groundRot(1.1) * uvBase / 7.3;
 float soilMix = smoothstep(0.35, 0.65, macro);
-vec3 cSoil = mix(texture(uColorArr, vec3(uvS1, 0.0)).rgb, texture(uColorArr, vec3(uvS2, 0.0)).rgb, soilMix);
-vec3 nSoil = mix(texture(uNormalArr, vec3(uvS1, 0.0)).xyz, texture(uNormalArr, vec3(uvS2, 0.0)).xyz, soilMix);
-vec3 aSoil = mix(texture(uArmArr, vec3(uvS1, 0.0)).rgb, texture(uArmArr, vec3(uvS2, 0.0)).rgb, soilMix);
+// Far away the relief of normal and roughness maps is smaller than a pixel: skip those reads there.
+bool detail = gdist < 70.0;
 
 vec2 uvG = groundRot(0.4) * uvBase / 1.9;
 vec2 uvP = uvBase / 2.4;
@@ -348,23 +347,31 @@ float wS = gm.g * (1.0 - wG);
 float wL = gm.b * (1.0 - wG) * (1.0 - wS);
 float wB = max(0.0, 1.0 - wG - wS - wL);
 
-vec3 groundAlbedo = cSoil * wB;
-vec3 groundNormalTS = nSoil * wB;
-vec3 groundArm = aSoil * wB;
+// Only the layers that are really there are read (most pixels have one or two).
+vec3 groundAlbedo = vec3(0.0);
+vec3 groundNormalTS = vec3(0.0);
+vec3 groundArm = vec3(0.0);
+const vec3 FLAT_N = vec3(0.5, 0.5, 1.0);
+const vec3 FAR_ARM = vec3(1.0, 0.9, 0.0);
+if (wB > 0.001) {
+  groundAlbedo += mix(texture(uColorArr, vec3(uvS1, 0.0)).rgb, texture(uColorArr, vec3(uvS2, 0.0)).rgb, soilMix) * wB;
+  groundNormalTS += (detail ? mix(texture(uNormalArr, vec3(uvS1, 0.0)).xyz, texture(uNormalArr, vec3(uvS2, 0.0)).xyz, soilMix) : FLAT_N) * wB;
+  groundArm += (detail ? mix(texture(uArmArr, vec3(uvS1, 0.0)).rgb, texture(uArmArr, vec3(uvS2, 0.0)).rgb, soilMix) : FAR_ARM) * wB;
+}
 if (wG > 0.001) {
   groundAlbedo += texture(uColorArr, vec3(uvG, 1.0)).rgb * wG;
-  groundNormalTS += texture(uNormalArr, vec3(uvG, 1.0)).xyz * wG;
-  groundArm += texture(uArmArr, vec3(uvG, 1.0)).rgb * wG;
+  groundNormalTS += (detail ? texture(uNormalArr, vec3(uvG, 1.0)).xyz : FLAT_N) * wG;
+  groundArm += (detail ? texture(uArmArr, vec3(uvG, 1.0)).rgb : FAR_ARM) * wG;
 }
 if (wS > 0.001) {
   groundAlbedo += texture(uColorArr, vec3(uvP, 2.0)).rgb * wS;
-  groundNormalTS += texture(uNormalArr, vec3(uvP, 2.0)).xyz * wS;
-  groundArm += texture(uArmArr, vec3(uvP, 2.0)).rgb * wS;
+  groundNormalTS += (detail ? texture(uNormalArr, vec3(uvP, 2.0)).xyz : FLAT_N) * wS;
+  groundArm += (detail ? texture(uArmArr, vec3(uvP, 2.0)).rgb : FAR_ARM) * wS;
 }
 if (wL > 0.001) {
   groundAlbedo += texture(uColorArr, vec3(uvL, 3.0)).rgb * wL;
-  groundNormalTS += texture(uNormalArr, vec3(uvL, 3.0)).xyz * wL;
-  groundArm += texture(uArmArr, vec3(uvL, 3.0)).rgb * wL;
+  groundNormalTS += (detail ? texture(uNormalArr, vec3(uvL, 3.0)).xyz : FLAT_N) * wL;
+  groundArm += (detail ? texture(uArmArr, vec3(uvL, 3.0)).rgb : FAR_ARM) * wL;
 }
 
 // Lawn: under the blades the soil turns green and dark; beyond them it becomes the grass colour.

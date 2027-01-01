@@ -199,6 +199,12 @@ float nearPath = textureLod(uMask, muv, 3.0).r;
 bladeHeight *= mix(1.0, 0.45, smoothstep(0.05, 0.35, nearPath) * wild);
 bladeHeight *= aBlade.z;
 float bladeWidth = mix(0.016, 0.026, aRand.z) * mix(1.0, 1.35, wild);
+// Farther out, fewer but wider blades: beyond a third of the radius up to 60% of the tufts drop
+// out and the rest widen to fill in. Far blades are a pixel or two wide; thinning them saves
+// most of the grass's drawing work and looks the same.
+float thin = smoothstep(uRadius * 0.33, uRadius * 0.9, gDist) * 0.6;
+keep *= step(thin, fract(aRand.x * 7.31 + aRand.z * 3.17));
+bladeWidth *= 1.0 + thin * 1.1;
 float gScale = keep * mix(0.0, 1.0, fade);
 
 float gY = uv.y;

@@ -27,7 +27,8 @@ import { createPipeline, createRenderer } from './render/pipeline.ts';
 import { PRESETS, loadGraphics, presetSettings, saveGraphics, type GraphicsSettings, type PresetName } from './settings/graphics.ts';
 import { createCharacterPicker } from './ui/character-picker.ts';
 import { createSkyPanel, type WeatherName } from './ui/sky-panel.ts';
-import { createControlsScreen, createFpsCounter, createGestureMenu, createPauseMenu, createStartScreen } from './ui/menus.ts';
+import { createBenchmarkScreen, createControlsScreen, createFpsCounter, createGestureMenu, createPauseMenu, createStartScreen } from './ui/menus.ts';
+import { runBenchmark, type BenchmarkHooks, type Part } from './render/benchmark.ts';
 import { createSettingsScreen } from './ui/settings-screen.ts';
 import { loadControls, loadInterface, saveControls, saveInterface, type InterfaceSettings } from './settings/preferences.ts';
 import { showLoading } from './ui/loading.ts';
@@ -197,6 +198,9 @@ async function start(): Promise<void> {
   syncResolution();
   // Count draw calls and triangles for the whole frame, not only the last post-processing pass.
   renderer.info.autoReset = false;
+  /** While the performance test runs, it places the camera itself. */
+  let benchmarking = false;
+  let plainRender = false;
   // Start-screen camera (see updateWorld).
   let cinematic = 1;
   let cinematicTarget = 1;
@@ -233,14 +237,15 @@ async function start(): Promise<void> {
     // Light shafts only from a visible sun: they fade with clouds and at night.
     sunDiscMaterial.color.copy(sky.lightColor).multiplyScalar(1.6 * THREE.MathUtils.clamp(sky.lightIntensity / 3, 0, 1));
     props.setNight(THREE.MathUtils.smoothstep(-sky.sunElevation, -6, 3) * 0.9 + sky.weather.fog * 0.1, camera.position);
-    if (walk) walk.update(dt);
+    if (benchmarking) avatar.update(dt);
+    else if (walk) walk.update(dt);
     else if (forcedSpeed !== null) {
       avatar.setSpeed(forcedSpeed);
       avatar.update(dt);
     } else player.update(dt);
     // Start screen: the camera drifts slowly round the garden; entering glides it down behind you.
     cinematic += (cinematicTarget - cinematic) * (1 - Math.exp(-dt * 1.4));
-    if (cinematic > 0.002 && !walk) {
+    if (cinematic > 0.002 && !walk && !benchmarking) {
       cinematicAngle += dt * 0.025;
       const a = cinematicAngle;
       cinePos.set(4 + Math.cos(a) * 30, 0, 2 + Math.sin(a) * 30);
@@ -295,8 +300,6 @@ async function start(): Promise<void> {
     pipeline.render(1 / 60);
     await nextFrame();
   }
-  loading.done();
-
   // Choosing a character: on the first visit, and with C at any time.
   let swapping = 0;
   let hintShown = false;
@@ -376,9 +379,9 @@ async function start(): Promise<void> {
     }
   });
 
-  const applySettings = (next: GraphicsSettings) => {
+  const applySettings = (next: GraphicsSettings, save = true) => {
     settings = next;
-    saveGraphics(settings);
+    if (save) saveGraphics(settings);
     pipeline.apply(settings);
     sun.apply(settings);
     grass.apply(settings);
@@ -411,7 +414,7 @@ async function start(): Promise<void> {
   /** In the garden (playing) or on the start screen. */
   let playing = false;
   let returnTo: 'start' | 'pause' | null = null;
-  const anyModal = () => start.isOpen || pause.isOpen || settingsScreen.isOpen || controlsScreen.isOpen || picker.isOpen;
+  const anyModal = () => start.isOpen || pause.isOpen || settingsScreen.isOpen || controlsScreen.isOpen || picker.isOpen || bench.isOpen;
   const syncInput = () => player.setEnabled(playing && !anyModal());
 
   const enterGarden = () => {
@@ -493,7 +496,83 @@ async function start(): Promise<void> {
       applyInterface(next);
       saveInterface(next);
     },
+    onBenchmark: () => {
+      // The test takes the settings' place; closing it goes back to the same menu.
+      settingsScreen.hide();
+      bench.show(null);
+      bench.open();
+      syncInput();
+    },
     onClose: backFromSubscreen,
+  });
+
+  // ---------------------------------------------------------------- Performance test
+
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const TEST_VIEWS = [SHOTS[0]!, SHOTS[3]!, SHOTS[6]!];
+  const onePixel = new Uint8Array(4);
+  const hooks: BenchmarkHooks = {
+    gl,
+    sync() {
+      // Through three.js, so its record of the bound framebuffer stays true.
+      renderer.setRenderTarget(null);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel);
+    },
+    views: TEST_VIEWS.length,
+    setView(i) {
+      const [x, z, yaw, pitch] = TEST_VIEWS[i]!;
+      camera.position.set(x, heightAt(x, z) + 1.62, z);
+      camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+      camera.updateMatrixWorld();
+    },
+    drawFrame() {
+      renderer.info.reset();
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+      time += 1 / 60;
+      updateWorld(1 / 60);
+      if (plainRender) renderer.render(scene, camera);
+      else pipeline.render(1 / 60);
+    },
+    // During the test settings are tried, not saved.
+    applySettings: next => applySettings(next, false),
+    without(part: Part, off) {
+      if (part === 'grass') grass.mesh.visible = !off;
+      else if (part === 'trees') treeSet.group.visible = !off;
+      else if (part === 'shadows') renderer.shadowMap.enabled = !off && settings.shadowMapSize > 0;
+      else if (part === 'effects') plainRender = off;
+      else if (part === 'reflection') {
+        const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+        water.setReflectionScale(off ? 0 : settings.reflections, size.x, size.y);
+      }
+    },
+    nextFrame,
+    progress: (label, fraction) => benchProgress(label, fraction),
+  };
+  let benchProgress = (label: string, fraction: number) => bench.progress(label, fraction);
+  const runTest = async (quick: boolean) => {
+    benchmarking = true;
+    const before = settings;
+    try {
+      return await runBenchmark(hooks, before, { quick });
+    } finally {
+      applySettings(before, false);
+      benchmarking = false;
+    }
+  };
+  const bench = createBenchmarkScreen({
+    run: () => {
+      void runTest(false).then(result => bench.show(result));
+    },
+    apply: preset => {
+      applySettings({ ...presetSettings(preset), bloom: settings.bloom, fov: settings.fov, fpsLimit: settings.fpsLimit });
+      bench.close();
+      backFromSubscreen();
+    },
+    close: () => {
+      bench.close();
+      backFromSubscreen();
+    },
   });
   const controlsScreen = createControlsScreen(() => {
     controlsScreen.close();
@@ -534,6 +613,17 @@ async function start(): Promise<void> {
       else gestureMenu.open();
     }
   });
+
+  // First visit: measure this computer and pick the graphics quality for it (about ten seconds,
+  // still behind the loading screen). Friends with laptops never have to open the settings.
+  const firstVisit = !readStored('goldenhour.graphics') && !params.has('preset') && !navigator.webdriver;
+  if (firstVisit) {
+    benchProgress = label => progress.setLabel(`Dobieram jakość grafiki do komputera (${label})`);
+    const result = await runTest(true);
+    applySettings({ ...presetSettings(result.recommended), bloom: settings.bloom, fov: settings.fov });
+    benchProgress = (label, fraction) => bench.progress(label, fraction);
+  }
+  loading.done();
 
   // Tests and screenshots go straight into the garden; everyone else starts at the start screen.
   if (walk || params.has('player') || params.has('play')) {
@@ -578,12 +668,13 @@ async function start(): Promise<void> {
     const fpsNow = windowFrames / windowTime;
     windowTime = 0;
     windowFrames = 0;
-    if (fpsNow < 55 && dynScale > 0.7) {
+    const target = settings.fpsLimit || 60;
+    if (fpsNow < target * 0.92 && dynScale > 0.7) {
       dynScale = Math.max(0.7, dynScale - 0.08);
       pipeline.setDynamicScale(dynScale);
       calmFor = 0;
       holdUntil = clockTime + 10;
-    } else if (fpsNow >= 58.5) {
+    } else if (fpsNow >= target * 0.975) {
       calmFor += 2;
       if (calmFor >= 8 && dynScale < 1 && clockTime > holdUntil) {
         dynScale = Math.min(1, dynScale + 0.05);
@@ -595,7 +686,13 @@ async function start(): Promise<void> {
     } else calmFor = 0;
   };
 
-  const frame = () => {
+  let lastDrawn = 0;
+  const frame = (now: number) => {
+    requestAnimationFrame(frame);
+    if (benchmarking) return;
+    // Frame limit: skip this screen refresh if the last frame was drawn too recently.
+    if (settings.fpsLimit > 0 && now - lastDrawn < 1000 / settings.fpsLimit - 2) return;
+    lastDrawn = now;
     clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
     if (frozenTime === null) time += dt;
@@ -609,7 +706,6 @@ async function start(): Promise<void> {
     autoResolution(dt);
     pipeline.render(dt);
     fps.frame(dt);
-    requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 

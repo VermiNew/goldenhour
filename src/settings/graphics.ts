@@ -1,8 +1,9 @@
 /*
   Graphics presets, like in any ordinary game: Niskie, Średnie, Wysokie, Ultra.
   Each preset is a full set of values; "custom" keeps whatever the player set.
-  Targets (docs/vision.md): Ultra stays smooth on an i5-4590 + GTX 1050 Ti,
-  Niskie on a laptop with integrated graphics.
+  Targets: Wysokie at 60 frames per second on a GTX 1050 Ti with room to spare,
+  Niskie on 13th-generation Intel integrated graphics, and on both enough left
+  for the webcam body tracking (see src/render/benchmark.ts, FRAME_BUDGET_MS).
 */
 export type PresetName = 'low' | 'medium' | 'high' | 'ultra';
 
@@ -22,6 +23,8 @@ export interface GraphicsSettings {
   ambientOcclusion: 'off' | 'low' | 'high' | 'full';
   /** Lowers the resolution a little, only while the computer cannot keep 60 frames per second. */
   autoResolution: boolean;
+  /** Most frames drawn per second (0: as many as the screen shows). Fewer frames, less work for the computer. */
+  fpsLimit: 0 | 30 | 45 | 60;
   antialiasing: 'off' | 'smaa';
   /** Glow strength 0..1. Kept low by default: strong glow washes out faces and the sky. */
   bloom: number;
@@ -51,42 +54,44 @@ export interface GraphicsSettings {
 
 export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base' | 'fov' | 'bloom'>> = {
   low: {
-    renderScale: 0.75,
+    renderScale: 0.7,
     maxPixelRatio: 1,
     shadowMapSize: 1024,
-    shadowArea: 40,
+    shadowArea: 36,
     ambientOcclusion: 'off',
     antialiasing: 'off',
     grassBlades: 0,
     grassRadius: 0,
-    viewDistance: 260,
+    viewDistance: 240,
     autoResolution: true,
+    fpsLimit: 60,
     rainDrops: 1500,
-    detailDistance: 0.6,
+    detailDistance: 0.55,
     reflections: 0,
     lightShafts: false,
     dust: 0,
-    forestTrees: 90,
+    forestTrees: 80,
     groundTextureSize: 512,
     anisotropy: 2,
   },
   medium: {
-    renderScale: 1,
+    renderScale: 0.85,
     maxPixelRatio: 1,
     shadowMapSize: 2048,
-    shadowArea: 60,
+    shadowArea: 50,
     ambientOcclusion: 'low',
     antialiasing: 'smaa',
-    grassBlades: 30_000,
-    grassRadius: 14,
-    viewDistance: 340,
+    grassBlades: 24_000,
+    grassRadius: 12,
+    viewDistance: 320,
     autoResolution: true,
+    fpsLimit: 60,
     rainDrops: 3000,
-    detailDistance: 0.8,
+    detailDistance: 0.75,
     reflections: 0,
     lightShafts: false,
-    dust: 250,
-    forestTrees: 140,
+    dust: 200,
+    forestTrees: 130,
     groundTextureSize: 1024,
     anisotropy: 4,
   },
@@ -94,13 +99,14 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base
     renderScale: 1,
     maxPixelRatio: 1.25,
     shadowMapSize: 4096,
-    shadowArea: 80,
+    shadowArea: 70,
     ambientOcclusion: 'high',
     antialiasing: 'smaa',
-    grassBlades: 70_000,
-    grassRadius: 20,
+    grassBlades: 60_000,
+    grassRadius: 18,
     viewDistance: 420,
     autoResolution: true,
+    fpsLimit: 60,
     rainDrops: 6000,
     detailDistance: 1,
     reflections: 0.5,
@@ -121,6 +127,7 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base
     grassRadius: 27,
     viewDistance: 480,
     autoResolution: true,
+    fpsLimit: 60,
     rainDrops: 9000,
     detailDistance: 1.5,
     reflections: 0.75,
@@ -136,7 +143,8 @@ export const DEFAULT_BLOOM = 0.3;
 export const DEFAULT_FOV = 60;
 
 export function presetSettings(name: PresetName): GraphicsSettings {
-  return { ...PRESETS[name], preset: name, base: name, bloom: DEFAULT_BLOOM, fov: DEFAULT_FOV };
+  // Niskie has no glow: its blur passes cost integrated graphics more than they give.
+  return { ...PRESETS[name], preset: name, base: name, bloom: name === 'low' ? 0 : DEFAULT_BLOOM, fov: DEFAULT_FOV };
 }
 
 const STORAGE_KEY = 'goldenhour.graphics';
@@ -146,8 +154,16 @@ export function loadGraphics(fallback: PresetName): GraphicsSettings {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const saved = JSON.parse(raw) as Partial<GraphicsSettings>;
-      const start = saved.preset && saved.preset !== 'custom' ? saved.preset : (saved.base ?? fallback);
-      return { ...presetSettings(start), ...saved };
+      if (saved.preset && saved.preset !== 'custom') {
+        // A named preset always means its current values (presets get retuned between versions);
+        // only the personal choices that are not part of a preset carry over.
+        const personal: Partial<GraphicsSettings> = {};
+        for (const key of ['bloom', 'fov', 'fpsLimit', 'autoResolution'] as const) {
+          if (saved[key] !== undefined) (personal as Record<string, unknown>)[key] = saved[key];
+        }
+        return { ...presetSettings(saved.preset), ...personal };
+      }
+      return { ...presetSettings(saved.base ?? fallback), ...saved };
     }
   } catch {
     // Storage can be unavailable (private mode) or hold something unreadable: use the preset.

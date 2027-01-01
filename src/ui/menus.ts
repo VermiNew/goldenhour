@@ -9,6 +9,8 @@
   keyboard use (Tab, arrows, Enter, Esc).
 */
 import { GESTURES, type Gesture } from '../avatar/avatar.ts';
+import { FRAME_BUDGET_MS, PART_LABELS, describe, type BenchmarkResult, type Part } from '../render/benchmark.ts';
+import { PRESET_LABELS, type PresetName } from '../settings/graphics.ts';
 
 export interface Screen {
   root: HTMLElement;
@@ -18,7 +20,7 @@ export interface Screen {
 }
 
 /** A fading overlay that keeps game keys away while it has focus; `onEscape` decides what Esc does. */
-function makeScreen(className: string, html: string, onEscape: (() => void) | null, label: string): Screen {
+export function makeScreen(className: string, html: string, onEscape: (() => void) | null, label: string): Screen {
   const root = document.createElement('div');
   root.className = className;
   root.setAttribute('role', 'dialog');
@@ -211,6 +213,88 @@ export function createFpsCounter(): { setVisible(on: boolean): void; frame(dt: n
         frames = 0;
         time = 0;
       }
+    },
+  };
+}
+
+export interface BenchmarkScreen extends Screen {
+  /** Shows progress while the test runs. */
+  progress(label: string, fraction: number): void;
+  /** Shows the results, or the intro again when null. */
+  show(result: BenchmarkResult | null): void;
+}
+
+/** "Test wydajności": what it does, progress while it runs, then the numbers and a recommendation. */
+export function createBenchmarkScreen(actions: { run: () => void; apply: (preset: PresetName) => void; close: () => void }): BenchmarkScreen {
+  const screen = makeScreen(
+    'menu menu--settings',
+    `<div class="menu__panel bench">
+      <h2 class="menu__title">Test wydajności</h2>
+      <div class="bench__intro">
+        <p class="bench__text">Przez około pół minuty ogród narysuje się w każdej jakości i bez każdej z cięższych części. Zmierzę, ile milisekund Twój komputer naprawdę potrzebuje na jedną klatkę.</p>
+        <p class="bench__text bench__dim">Na czas testu zamknij inne gry i filmy. Obraz może się w tym czasie przycinać.</p>
+        <div class="menu__foot"><button type="button" class="button" data-act="close">Anuluj</button> <button type="button" class="button button--main" data-act="run" data-autofocus>Zacznij test</button></div>
+      </div>
+      <div class="bench__progress" hidden>
+        <p class="bench__text bench__label"></p>
+        <div class="bar"><div class="bar__fill"></div></div>
+      </div>
+      <div class="bench__result" hidden>
+        <table class="bench__table"><tbody></tbody></table>
+        <p class="bench__text bench__advice"></p>
+        <div class="menu__foot"><button type="button" class="button" data-act="copy">Kopiuj wyniki</button> <button type="button" class="button" data-act="close">Zamknij</button> <button type="button" class="button button--main" data-act="apply">Użyj zalecanej</button></div>
+      </div>
+    </div>`,
+    () => actions.close(),
+    'Test wydajności',
+  );
+  const q = <T extends HTMLElement>(sel: string) => screen.root.querySelector<T>(sel)!;
+  const intro = q('.bench__intro');
+  const prog = q('.bench__progress');
+  const result = q('.bench__result');
+  let last: BenchmarkResult | null = null;
+  for (const b of screen.root.querySelectorAll<HTMLButtonElement>('[data-act]')) {
+    b.addEventListener('click', () => {
+      const act = b.dataset.act;
+      if (act === 'run') actions.run();
+      else if (act === 'close') actions.close();
+      else if (act === 'apply' && last) actions.apply(last.recommended);
+      else if (act === 'copy' && last) {
+        void navigator.clipboard?.writeText(describe(last)).then(() => (b.textContent = 'Skopiowane'));
+      }
+    });
+  }
+  const verdict = (ms: number) => (ms <= FRAME_BUDGET_MS ? 'z zapasem' : ms <= 16.7 ? 'bez zapasu' : 'za ciężko na 60 kl./s');
+  return {
+    ...screen,
+    get isOpen() {
+      return screen.isOpen;
+    },
+    progress(label, fraction) {
+      intro.hidden = true;
+      result.hidden = true;
+      prog.hidden = false;
+      q('.bench__label').textContent = `Sprawdzam… ${label}`;
+      q<HTMLDivElement>('.bar__fill').style.width = `${Math.round(fraction * 100)}%`;
+    },
+    show(r) {
+      last = r;
+      prog.hidden = true;
+      intro.hidden = !!r;
+      result.hidden = !r;
+      if (!r) return;
+      const rows: string[] = [];
+      for (const [name, ms] of Object.entries(r.presets)) {
+        rows.push(`<tr><th>${PRESET_LABELS[name as PresetName]}</th><td>${ms.toFixed(1).replace('.', ',')}&nbsp;ms</td><td>${verdict(ms)}</td></tr>`);
+      }
+      const parts = Object.entries(r.parts);
+      if (parts.length) {
+        rows.push(`<tr class="bench__sub"><th colspan="3">Ile kosztuje każda część (${PRESET_LABELS[r.partsOf]})</th></tr>`);
+        for (const [part, ms] of parts) rows.push(`<tr><th>${PART_LABELS[part as Part]}</th><td>${ms.toFixed(1).replace('.', ',')}&nbsp;ms</td><td></td></tr>`);
+      }
+      q('.bench__table tbody').innerHTML = rows.join('');
+      q('.bench__advice').textContent = `Zalecam: ${PRESET_LABELS[r.recommended]}. Tak ogród zostawia zapas na kamerę, głos i przeglądarkę (do ${FRAME_BUDGET_MS} ms z 16,7 ms na klatkę). Karta: ${r.gpu}, obraz ${r.resolution}.`;
+      q<HTMLButtonElement>('[data-act="apply"]').focus();
     },
   };
 }

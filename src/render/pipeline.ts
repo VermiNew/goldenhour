@@ -85,8 +85,7 @@ export function createPipeline(
     const effects: Effect[] = [];
     if (s.lightShafts) {
       // Soft, warm shafts: only where the sun is actually blocked by the hill, the trees or the forest.
-      effects.push(
-        new GodRaysEffect(camera, sunSource, {
+      const rays = new GodRaysEffect(camera, sunSource, {
           resolutionScale: 0.5,
           kernelSize: KernelSize.SMALL,
           blur: true,
@@ -96,8 +95,24 @@ export function createPipeline(
           exposure: 0.42,
           samples: 36,
           clampMax: 1,
-        }),
-      );
+        });
+      // Its extra passes cost a lot and show nothing when the sun is behind the camera, well off
+      // screen, below the horizon or lost in clouds: skip them then and let the shafts fade out.
+      const update = rays.update.bind(rays);
+      const toSun = new THREE.Vector3();
+      const view = new THREE.Vector3();
+      let strength = 0;
+      rays.update = (r, input, dt) => {
+        camera.getWorldDirection(view);
+        toSun.copy(sunSource.position).sub(camera.position).normalize();
+        const disc = sunSource.material as THREE.MeshBasicMaterial;
+        const lit = Math.max(disc.color.r, disc.color.g, disc.color.b);
+        const facing = THREE.MathUtils.smoothstep(view.dot(toSun), 0.35, 0.6) * THREE.MathUtils.clamp(lit * 2, 0, 1);
+        strength += (facing - strength) * Math.min(1, (dt ?? 0.016) * 4);
+        rays.blendMode.opacity.value = strength;
+        if (strength > 0.01) update(r, input, dt);
+      };
+      effects.push(rays);
     }
     if (s.bloom > 0) {
       effects.push(new BloomEffect({ intensity: s.bloom * 1.4, luminanceThreshold: 1.1, luminanceSmoothing: 0.35, mipmapBlur: true, radius: 0.72 }));
@@ -108,7 +123,7 @@ export function createPipeline(
     effects.push(new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.06 }));
     effects.push(new VignetteEffect({ offset: 0.32, darkness: 0.42 }));
     composer.addPass(new EffectPass(camera, ...effects));
-    if (s.antialiasing === 'smaa') composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
+    if (s.antialiasing === 'smaa') composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM })));
   };
 
   const resize = () => {
