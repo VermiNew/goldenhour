@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { LAMP_PARS, lampLight, lampUniforms, lightsWithoutPointLights } from './lamplight.ts';
 import { loadArrayTexture } from '../core/textures.ts';
 import type { GraphicsSettings } from '../settings/graphics.ts';
-import { DETAIL_SIZE, FLOWERBEDS, GROVE, HILL, PATHS, PLAZA, POND, TERRAIN_SIZE, pondDistance, type TreeSpot } from './layout.ts';
+import { DETAIL_SIZE, FLOWERBEDS, GROVE, HILL, PATHS, PLAZA, POND, TERRAIN_SIZE, placements, pondDistance, type TreeSpot } from './layout.ts';
 import { clamp01, fbm, lerp, smoothstep } from './noise.ts';
 
 // ---------------------------------------------------------------- Height
@@ -57,6 +57,12 @@ export interface GroundMasks {
   mask: THREE.DataTexture;
   /** Ground height per texel, metres (for grass roots and the water's shoreline). */
   height: THREE.DataTexture;
+  /**
+    Baked shade per texel (1 open sky … 0 fully covered): under tree crowns, and close around
+    benches, stones, shrubs and lampposts. Worked out once here, so every preset gets the soft
+    "shadows in corners" that ambient occlusion would otherwise compute every frame.
+  */
+  shade: THREE.DataTexture;
   resolution: number;
 }
 
@@ -101,6 +107,7 @@ export function buildMasks(trees: TreeSpot[], resolution = 768): GroundMasks {
 
   const mask = new Uint8Array(res * res * 4);
   const height = new Float32Array(res * res);
+  const shade = bakeShade(trees, res);
   for (let j = 0; j < res; j++) {
     const z = texelX(j);
     for (let i = 0; i < res; i++) {
@@ -156,7 +163,76 @@ export function buildMasks(trees: TreeSpot[], resolution = 768): GroundMasks {
   heightTex.magFilter = THREE.LinearFilter;
   heightTex.needsUpdate = true;
 
-  return { mask: maskTex, height: heightTex, resolution: res };
+  const shadeData = new Uint8Array(res * res);
+  for (let k = 0; k < shadeData.length; k++) shadeData[k] = Math.round(clamp01(shade[k]!) * 255);
+  const shadeTex = new THREE.DataTexture(shadeData, res, res, THREE.RedFormat, THREE.UnsignedByteType);
+  shadeTex.wrapS = shadeTex.wrapT = THREE.ClampToEdgeWrapping;
+  shadeTex.minFilter = THREE.LinearFilter;
+  shadeTex.magFilter = THREE.LinearFilter;
+  shadeTex.needsUpdate = true;
+
+  return { mask: maskTex, height: heightTex, shade: shadeTex, resolution: res };
+}
+
+/** Shade-casting size (m) and strength of each kind of model; small plants cast none worth baking. */
+const SHADE_CASTERS: Record<string, [radius: number, strength: number]> = {
+  modular_street_seating: [1.1, 0.45],
+  wooden_picnic_table: [1.5, 0.5],
+  outdoor_table_chair_set_01: [1.2, 0.4],
+  street_lamp_01: [0.35, 0.35],
+  rock_moss_set_01: [0.9, 0.45],
+  rock_07: [0.8, 0.45],
+  rock_09: [0.8, 0.45],
+  boulder_01: [1.8, 0.55],
+  tree_stump_01: [0.7, 0.45],
+  stone_fire_pit: [1.0, 0.4],
+  planter_box_01: [0.8, 0.4],
+  potted_plant_01: [0.5, 0.4],
+  concrete_cat_statue: [0.5, 0.4],
+  shrub_01: [1.0, 0.45],
+  shrub_02: [1.0, 0.45],
+  shrub_03: [1.0, 0.45],
+  shrub_04: [1.0, 0.45],
+};
+
+/**
+  Soft shade on the ground: each caster covers part of the sky above a point; the parts multiply.
+  A tree crown shades widely and gently (it lets light through); a bench or a stone shades a little
+  ring tightly around itself, darkest at its foot, which is what makes things sit on the ground.
+*/
+function bakeShade(trees: TreeSpot[], res: number): Float32Array {
+  const cell = DETAIL_SIZE / res;
+  const half = DETAIL_SIZE / 2;
+  const open = new Float32Array(res * res).fill(1);
+  const cast = (cx: number, cz: number, radius: number, strength: number, power: number) => {
+    const i0 = Math.max(0, Math.floor((cx - radius + half) / cell));
+    const i1 = Math.min(res - 1, Math.ceil((cx + radius + half) / cell));
+    const j0 = Math.max(0, Math.floor((cz - radius + half) / cell));
+    const j1 = Math.min(res - 1, Math.ceil((cz + radius + half) / cell));
+    for (let j = j0; j <= j1; j++) {
+      const z = -half + (j + 0.5) * cell;
+      for (let i = i0; i <= i1; i++) {
+        const x = -half + (i + 0.5) * cell;
+        const d = Math.hypot(x - cx, z - cz) / radius;
+        if (d >= 1) continue;
+        open[j * res + i]! *= 1 - strength * (1 - d) ** power;
+      }
+    }
+  };
+  for (const t of trees) {
+    if (t.preset.startsWith('Bush')) {
+      cast(t.x, t.z, 1.4, 0.5, 1.6);
+      continue;
+    }
+    // The crown's wide, soft shade, and the trunk's foot.
+    cast(t.x, t.z, t.height * 0.42, 0.42, 1.2);
+    cast(t.x, t.z, 0.9, 0.35, 2);
+  }
+  for (const p of placements()) {
+    const c = SHADE_CASTERS[p.model];
+    if (c) cast(p.x, p.z, c[0] * p.scale, c[1], 1.8);
+  }
+  return open;
 }
 
 // ---------------------------------------------------------------- Mesh
@@ -246,6 +322,7 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   const uniforms = {
     uMask: { value: masks.mask },
+    uShade: { value: masks.shade },
     uDetailSize: { value: DETAIL_SIZE },
     uColorArr: { value: color },
     uNormalArr: { value: normal },
@@ -259,6 +336,7 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       uMask: uniforms.uMask,
+      uShade: uniforms.uShade,
       uDetailSize: uniforms.uDetailSize,
       uColorArr: uniforms.uColorArr,
       uNormalArr: uniforms.uNormalArr,
@@ -286,7 +364,11 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = groundArm.g;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;')
       .replace('#include <normal_fragment_maps>', GROUND_NORMAL)
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= groundAO;\nreflectedLight.indirectSpecular *= groundAO;');
+      // Baked shade: all of the sky light, and a little of the sun's (the sun's own shadows do the rest).
+      .replace(
+        '#include <aomap_fragment>',
+        'float baked = inside ? texture2D(uShade, muv).r : 1.0;\nreflectedLight.indirectDiffuse *= groundAO * baked;\nreflectedLight.indirectSpecular *= groundAO * baked;\nreflectedLight.directDiffuse *= mix(1.0, baked, 0.3);',
+      );
   };
   material.customProgramCacheKey = () => 'goldenhour-ground';
 
@@ -301,6 +383,7 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
 const GROUND_PARS = /* glsl */ `
 precision highp sampler2DArray;
 uniform sampler2D uMask;
+uniform sampler2D uShade;
 uniform float uDetailSize;
 uniform sampler2DArray uColorArr;
 uniform sampler2DArray uNormalArr;

@@ -91,6 +91,7 @@ function instancedBlades(count: number): THREE.InstancedBufferGeometry {
 export function createGrass(masks: GroundMasks, sunDirection: THREE.Vector3, sunColor: THREE.Color, settings: GraphicsSettings): Grass {
   const uniforms = {
     uMask: { value: masks.mask },
+    uShade: { value: masks.shade },
     uHeight: { value: masks.height },
     uDetailSize: { value: DETAIL_SIZE },
     uTime: { value: 0 },
@@ -157,6 +158,8 @@ attribute vec2 aOffset;
 attribute vec4 aRand;
 attribute vec3 aBlade;
 uniform sampler2D uMask;
+uniform sampler2D uShade;
+varying float vGrassShade;
 uniform sampler2D uHeight;
 uniform float uDetailSize;
 uniform float uTime;
@@ -183,6 +186,7 @@ vec2 home = aOffset * patchSize;
 vec2 worldXZ = home + patchSize * floor((uCamera - home) / patchSize + 0.5);
 vec2 muv = worldXZ / uDetailSize + 0.5;
 vec4 gmask = texture2D(uMask, muv);
+vGrassShade = texture2D(uShade, muv).r;
 float groundY = texture2D(uHeight, muv).r;
 bool insideDetail = all(greaterThan(muv, vec2(0.002))) && all(lessThan(muv, vec2(0.998)));
 
@@ -261,6 +265,7 @@ uniform vec3 uSunColor;
 varying vec3 vGrassColor;
 varying float vBladeY;
 varying vec3 vWorldPositionGrass;
+varying float vGrassShade;
 `;
 
 /*
@@ -270,8 +275,8 @@ varying vec3 vWorldPositionGrass;
 const GRASS_FRAGMENT_LIGHT = /* glsl */ `
 {
   float rootShade = mix(0.35, 1.0, smoothstep(0.0, 0.6, vBladeY));
-  reflectedLight.indirectDiffuse *= rootShade;
-  reflectedLight.directDiffuse *= mix(0.55, 1.0, rootShade);
+  reflectedLight.indirectDiffuse *= rootShade * vGrassShade;
+  reflectedLight.directDiffuse *= mix(0.55, 1.0, rootShade) * mix(1.0, vGrassShade, 0.3);
   // Thin blades barely mirror the sky; without this the meadow turns a pale, washed-out straw colour.
   reflectedLight.indirectSpecular *= 0.2 * rootShade;
   reflectedLight.directSpecular *= 0.35;

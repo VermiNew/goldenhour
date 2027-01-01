@@ -113,9 +113,12 @@ All notable changes to Goldenhour are written here. The format follows
   really under each pixel and skips their relief beyond 70 m, far grass keeps fewer but wider blades,
   light shafts stop working while the sun is behind you or hidden by clouds, and edge smoothing uses the
   medium SMAA setting.
-- Presets retuned for 13th-generation Intel integrated graphics: Niskie draws at 70% resolution without
-  glow and with fewer forest trees, Średnie at 85% with less grass, Wysokie with slightly less grass and a
-  smaller shadow area. A saved preset always uses its current values.
+- Niskie and Średnie keep what makes the picture and pay with what does not show, the way games do it:
+  Średnie draws at full resolution, Niskie at 85%, both with edge smoothing, glow and grass (Niskie had
+  none), and neither computes shadows in corners every frame any more. Instead, soft shade under tree
+  crowns and around benches, stones, shrubs and lampposts is worked out once at load into the ground
+  (baked), for every preset. Wysokie has slightly less grass and a smaller shadow area. A saved preset
+  always uses its current values.
 - "Automatyczna rozdzielczość" (on by default): when the last two seconds ran under 92% of the frame limit
   the picture is drawn a little smaller, down to 70% of the chosen resolution, and it goes back up after a
   while at a steady frame rate.

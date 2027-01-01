@@ -54,14 +54,14 @@ export interface GraphicsSettings {
 
 export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base' | 'fov' | 'bloom'>> = {
   low: {
-    renderScale: 0.7,
+    renderScale: 0.85,
     maxPixelRatio: 1,
     shadowMapSize: 1024,
     shadowArea: 36,
     ambientOcclusion: 'off',
-    antialiasing: 'off',
-    grassBlades: 0,
-    grassRadius: 0,
+    antialiasing: 'smaa',
+    grassBlades: 12_000,
+    grassRadius: 9,
     viewDistance: 240,
     autoResolution: true,
     fpsLimit: 60,
@@ -75,14 +75,14 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base
     anisotropy: 2,
   },
   medium: {
-    renderScale: 0.85,
+    renderScale: 1,
     maxPixelRatio: 1,
     shadowMapSize: 2048,
     shadowArea: 50,
-    ambientOcclusion: 'low',
+    ambientOcclusion: 'off',
     antialiasing: 'smaa',
-    grassBlades: 24_000,
-    grassRadius: 12,
+    grassBlades: 30_000,
+    grassRadius: 14,
     viewDistance: 320,
     autoResolution: true,
     fpsLimit: 60,
@@ -143,8 +143,7 @@ export const DEFAULT_BLOOM = 0.3;
 export const DEFAULT_FOV = 60;
 
 export function presetSettings(name: PresetName): GraphicsSettings {
-  // Niskie has no glow: its blur passes cost integrated graphics more than they give.
-  return { ...PRESETS[name], preset: name, base: name, bloom: name === 'low' ? 0 : DEFAULT_BLOOM, fov: DEFAULT_FOV };
+  return { ...PRESETS[name], preset: name, base: name, bloom: DEFAULT_BLOOM, fov: DEFAULT_FOV };
 }
 
 const STORAGE_KEY = 'goldenhour.graphics';
