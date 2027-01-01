@@ -356,6 +356,61 @@
         "loop": false,
         "speed": 0,
         "duration": 15.917
+      },
+      "idle_2": {
+        "loop": true,
+        "speed": 0,
+        "duration": 11.208
+      },
+      "idle_3": {
+        "loop": true,
+        "speed": 0,
+        "duration": 16.667
+      },
+      "fidget_stretch": {
+        "loop": false,
+        "speed": 0,
+        "duration": 7.292
+      },
+      "fidget_look": {
+        "loop": false,
+        "speed": 0,
+        "duration": 3.667
+      },
+      "fidget_hair": {
+        "loop": false,
+        "speed": 0,
+        "duration": 4.833
+      },
+      "fidget_scratch": {
+        "loop": false,
+        "speed": 0,
+        "duration": 4
+      },
+      "sit_relaxed": {
+        "loop": true,
+        "speed": 0,
+        "duration": 37.417
+      },
+      "sit_look": {
+        "loop": false,
+        "speed": 0,
+        "duration": 7.167
+      },
+      "sit_hair": {
+        "loop": false,
+        "speed": 0,
+        "duration": 5.5
+      },
+      "cheer": {
+        "loop": false,
+        "speed": 0,
+        "duration": 15.292
+      },
+      "invite_sit": {
+        "loop": false,
+        "speed": 0,
+        "duration": 4.167
       }
     },
     "m": {
@@ -413,6 +468,61 @@
         "loop": false,
         "speed": 0,
         "duration": 7
+      },
+      "idle_2": {
+        "loop": true,
+        "speed": 0,
+        "duration": 15.5
+      },
+      "idle_3": {
+        "loop": true,
+        "speed": 0,
+        "duration": 33.333
+      },
+      "fidget_stretch": {
+        "loop": false,
+        "speed": 0,
+        "duration": 6.625
+      },
+      "fidget_look": {
+        "loop": false,
+        "speed": 0,
+        "duration": 4.5
+      },
+      "fidget_hair": {
+        "loop": false,
+        "speed": 0,
+        "duration": 5
+      },
+      "fidget_scratch": {
+        "loop": false,
+        "speed": 0,
+        "duration": 4.958
+      },
+      "sit_relaxed": {
+        "loop": true,
+        "speed": 0,
+        "duration": 36.375
+      },
+      "sit_look": {
+        "loop": false,
+        "speed": 0,
+        "duration": 8.667
+      },
+      "sit_hair": {
+        "loop": false,
+        "speed": 0,
+        "duration": 7.333
+      },
+      "cheer": {
+        "loop": false,
+        "speed": 0,
+        "duration": 24.625
+      },
+      "invite_sit": {
+        "loop": false,
+        "speed": 0,
+        "duration": 4.333
       }
     }
   }

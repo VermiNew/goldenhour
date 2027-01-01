@@ -71,6 +71,20 @@ const loadGltf = (url: string) => {
 
 /** Gaits from slowest to fastest; the blend moves between neighbours. */
 const GAITS = ['walk_slow', 'walk', 'run'] as const;
+/** Ways of standing still, and things people do now and then while standing or sitting. */
+const IDLES = ['idle', 'idle_2', 'idle_3'];
+const STAND_FIDGETS = ['fidget_stretch', 'fidget_look', 'fidget_hair', 'fidget_scratch'];
+const SEAT_LOOPS = ['sit', 'sit_relaxed'];
+const SEAT_FIDGETS = ['sit_look', 'sit_hair'];
+
+export type Gesture = 'wave' | 'clap' | 'cheer' | 'invite';
+/** Gestures (upper body only). `seconds` caps long recordings, some of which are loops. */
+export const GESTURES: { name: Gesture; clip: string; seconds: number; label: string }[] = [
+  { name: 'wave', clip: 'wave', seconds: 4.5, label: 'Pomachaj' },
+  { name: 'clap', clip: 'clap', seconds: 3.2, label: 'Klaśnij' },
+  { name: 'cheer', clip: 'cheer', seconds: 3.6, label: 'Ciesz się' },
+  { name: 'invite', clip: 'invite_sit', seconds: 4.2, label: 'Zaproś, żeby usiąść' },
+];
 
 export interface Avatar {
   entry: CatalogEntry;
@@ -102,6 +116,14 @@ export interface Avatar {
   takeRootMotion(out: THREE.Vector3): THREE.Vector3;
   /** Waves, with the upper body only (walking goes on). */
   wave(): void;
+  /** Plays a gesture with the upper body (walking or sitting goes on). */
+  gesture(name: Gesture): void;
+  /** The gesture playing now, if any. */
+  readonly gesturing: Gesture | null;
+  /** How fast the character is turning on the spot (rad/s): the feet step along. */
+  setTurnRate(radiansPerSecond: number): void;
+  /** The ground height under any point, so the feet stand on slopes instead of the flat. */
+  setGround(height: (x: number, z: number) => number): void;
   /** Recolours the clothes; folds, seams and patterns stay. */
   setClothes(colours: ClothesColours): void;
   readonly clothes: ClothesColours;
@@ -212,14 +234,17 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
     return a;
   };
 
-  // Waving uses only the bones from the waist up, so it can play while walking.
+  // Gestures use only the bones from the waist up, so they play while walking or sitting.
   const upper = /Spine|Neck|Head|Clavicle|UpperArm|Forearm|Hand|Finger/;
-  const waveSource = action('wave').getClip();
-  const waveAction = mixer.clipAction(
-    new THREE.AnimationClip('wave_upper', waveSource.duration, waveSource.tracks.filter(t => upper.test(t.name))),
-  );
-  waveAction.setLoop(THREE.LoopOnce, 1);
-  waveAction.clampWhenFinished = true;
+  const gestures = new Map<Gesture, THREE.AnimationAction>();
+  for (const g of GESTURES) {
+    const source = action(g.clip).getClip();
+    const a = mixer.clipAction(new THREE.AnimationClip(`${g.clip}_upper`, source.duration, source.tracks.filter(t => upper.test(t.name))));
+    a.setLoop(THREE.LoopOnce, 1);
+    a.clampWhenFinished = true;
+    gestures.set(g.name, a);
+  }
+  const gestureActions = new Set(gestures.values());
 
   // Where in each walking recording the left foot is farthest forward: the shared step phase starts there.
   const phaseOffset = new Map<string, number>();
@@ -234,41 +259,75 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
   mixer.stopAllAction();
   body.updateMatrixWorld(true);
 
-  const idle = action('idle');
-  idle.play();
+  /*
+    Every recording plays all the time it is needed and fades by weight: a
+    layer's weight eases towards its target at its own pace. Nothing switches
+    at once, so nothing jumps.
+  */
+  const layers = new Map<THREE.AnimationAction, { now: number; target: number; rate: number }>();
+  const layer = (a: THREE.AnimationAction) => {
+    let l = layers.get(a);
+    if (!l) {
+      l = { now: 0, target: 0, rate: 6 };
+      layers.set(a, l);
+    }
+    return l;
+  };
+  const fadeTo = (a: THREE.AnimationAction, target: number, rate = 6) => {
+    const l = layer(a);
+    l.target = target;
+    l.rate = rate;
+    if (target > 0 && !a.isRunning()) a.play();
+  };
+
+  // Standing: three different ways of standing, changing now and then.
+  const idles = IDLES.map(action);
+  let idleIndex = 0;
+  let idleTimer = 25 + Math.random() * 20;
+  for (const a of idles) a.play();
   for (const gait of GAITS) {
     const a = action(gait);
     a.play();
-    a.setEffectiveWeight(0);
     a.timeScale = 0;
   }
 
-  // Eye height while standing, measured in the idle pose.
+  // Eye height while standing, measured in the first idle pose.
+  for (const a of [...idles, ...GAITS.map(action)]) a.setEffectiveWeight(0);
+  idles[0]!.setEffectiveWeight(1);
   mixer.update(0);
   body.updateMatrixWorld(true);
   const eyeHeight = head.getWorldPosition(new THREE.Vector3()).y + 0.08;
 
   const face = createFace(body, bone, root);
+  const feet = createFeet(body, bone);
   let clothes: ClothesColours = { top: null, bottom: null };
 
   let speed = 0;
+  let turnRate = 0;
   let smoothedSpeed = 0;
   let phase = 0;
   let moving = 0;
+  let stillFor = 0;
+  let ground: ((x: number, z: number) => number) | null = null;
 
   const gaitSpeeds = GAITS.map(g => info[g]?.speed ?? 1);
 
-  // Layers over walking: sitting down, seated, standing up, and the wave on the upper body.
+  // Small things people do while standing or sitting for a while.
+  let fidget: THREE.AnimationAction | null = null;
+  let fidgetTimer = 14 + Math.random() * 12;
+  const standFidgets = STAND_FIDGETS.map(action);
+  const seatFidgets = SEAT_FIDGETS.map(action);
+  const seatLoops = SEAT_LOOPS.map(action);
+  let seatIndex = 0;
+  let seatTimer = 30;
+
+  // Sitting down and standing up (root motion), and gestures.
   type Posture = 'stand' | 'sitting' | 'seated';
   let posture: Posture = 'stand';
   let standWeight = 1;
   const sitDown = action('sit_down');
-  const seated = action('sit');
   const standUpAction = action('stand_up');
-  const oneShots = [sitDown, seated, standUpAction];
-  const weights = new Map<THREE.AnimationAction, { now: number; target: number }>(oneShots.map(a => [a, { now: 0, target: 0 }]));
-  let waving = 0;
-  let waveTarget = 0;
+  let gesture: { name: Gesture; action: THREE.AnimationAction; until: number } | null = null;
   let running: { action: THREE.AnimationAction; motion: { times: number[]; xz: number[] } | undefined; last: THREE.Vector2; done: () => void } | null = null;
   const pendingMotion = new THREE.Vector3();
   const sampleMotion = (m: { times: number[]; xz: number[] }, t: number, out: THREE.Vector2) => {
@@ -283,17 +342,36 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
     return out.set(xz[xz.length - 2]!, xz[xz.length - 1]!);
   };
   const motionNow = new THREE.Vector2();
+  const stopFidget = (rate = 4) => {
+    if (fidget) fadeTo(fidget, 0, rate);
+    fidget = null;
+  };
+  const sittingLayers = () => [sitDown, standUpAction, ...seatLoops];
   const playOnce = (a: THREE.AnimationAction, name: string) =>
     new Promise<void>(resolve => {
-      for (const other of oneShots) weights.get(other)!.target = other === a ? 1 : 0;
+      for (const other of sittingLayers()) fadeTo(other, other === a ? 1 : 0, 7);
       a.reset();
       a.setLoop(THREE.LoopOnce, 1);
       a.clampWhenFinished = true;
       a.play();
+      layer(a).now = Math.max(layer(a).now, 0.001);
       running = { action: a, motion: rootMotion.get(name), last: new THREE.Vector2(), done: resolve };
     });
   const endSit = rootMotion.get('sit_down');
   const sitOffset = new THREE.Vector3(endSit ? endSit.xz[endSit.xz.length - 2]! : 0, 0, endSit ? endSit.xz[endSit.xz.length - 1]! : -0.45);
+  let time = 0;
+  const playGesture = (name: Gesture) => {
+    const a = gestures.get(name);
+    if (!a || posture === 'sitting') return;
+    if (gesture) fadeTo(gesture.action, 0, 8);
+    const spec = GESTURES.find(g => g.name === name)!;
+    a.reset().play();
+    layer(a).now = 0;
+    fadeTo(a, 1, 6);
+    gesture = { name, action: a, until: time + Math.min(spec.seconds, a.getClip().duration) - 0.5 };
+    stopFidget(6);
+    stillFor = 0;
+  };
 
   return {
     entry,
@@ -308,29 +386,45 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
     setSpeed(s) {
       speed = posture === 'stand' ? Math.max(0, s) : 0;
     },
+    setTurnRate(r) {
+      turnRate = posture === 'stand' ? r : 0;
+    },
+    setGround(fn) {
+      ground = fn;
+    },
     async sit() {
       if (posture !== 'stand') return;
       posture = 'sitting';
+      stopFidget(6);
       await playOnce(sitDown, 'sit_down');
-      seated.reset().play();
-      for (const other of oneShots) weights.get(other)!.target = other === seated ? 1 : 0;
+      seatIndex = 0;
+      seatLoops[0]!.reset().play();
+      for (const other of sittingLayers()) fadeTo(other, other === seatLoops[0] ? 1 : 0, 5);
       posture = 'seated';
+      fidgetTimer = 15 + Math.random() * 15;
     },
     async standUp() {
       if (posture !== 'seated') return;
       posture = 'sitting';
+      stopFidget(6);
       await playOnce(standUpAction, 'stand_up');
-      for (const other of oneShots) weights.get(other)!.target = 0;
+      for (const other of sittingLayers()) fadeTo(other, 0, 6);
       posture = 'stand';
+      stillFor = 0;
     },
     takeRootMotion(out) {
       out.copy(pendingMotion);
       pendingMotion.set(0, 0, 0);
       return out;
     },
+    gesture(name) {
+      playGesture(name);
+    },
     wave() {
-      waveAction.reset().play();
-      waveTarget = 1;
+      playGesture('wave');
+    },
+    get gesturing() {
+      return gesture?.name ?? null;
     },
     setHeadVisible(visible) {
       head.scale.setScalar(visible ? 1 : 0.001);
@@ -354,11 +448,15 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
       return { ...clothes };
     },
     update(dt) {
-      smoothedSpeed += (speed - smoothedSpeed) * (1 - Math.exp(-dt * 10));
+      time += dt;
+      // Turning on the spot steps the feet too: about a third of a metre of stepping per radian.
+      const stepping = posture === 'stand' ? Math.min(0.9, Math.abs(turnRate) * 0.32) : 0;
+      smoothedSpeed += (Math.max(speed, stepping) - smoothedSpeed) * (1 - Math.exp(-dt * 10));
       const v = smoothedSpeed;
       // How much the character is walking at all (vs standing): fades in over the first slow steps.
       const target = THREE.MathUtils.smoothstep(v, 0.05, 0.45);
       moving += (target - moving) * (1 - Math.exp(-dt * 8));
+      stillFor = moving < 0.05 && posture === 'stand' ? stillFor + dt : 0;
 
       // Which two gaits to blend, and how far between them.
       let lo = 0;
@@ -369,25 +467,69 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
       // Below the slowest recording, keep its stride and slow the steps down.
       phase = (phase + (Math.max(v, 0.15 * moving) * dt) / stride) % 1;
 
-      // Standing and walking fade out while sitting; each sitting layer fades in its own time.
-      standWeight += ((posture === 'stand' && !running ? 1 : 0) - standWeight) * (1 - Math.exp(-dt * 8));
-      for (const [a, w] of weights) {
-        w.now += (w.target - w.now) * (1 - Math.exp(-dt * 9));
-        a.setEffectiveWeight(w.now);
-        if (w.now < 0.001 && w.target === 0 && a.isRunning()) a.stop();
+      // A different way of standing now and then, while standing still.
+      idleTimer -= dt;
+      if (idleTimer <= 0 && stillFor > 3 && !fidget) {
+        idleIndex = (idleIndex + 1 + Math.floor(Math.random() * (idles.length - 1))) % idles.length;
+        idleTimer = 25 + Math.random() * 25;
       }
-      idle.setEffectiveWeight((1 - moving) * standWeight);
+      // Fidgets: a stretch, a look round, hair, a scratch: after a while of standing (or sitting) still.
+      fidgetTimer -= dt;
+      const pool = posture === 'seated' ? seatFidgets : posture === 'stand' && stillFor > 6 ? standFidgets : null;
+      if (fidgetTimer <= 0 && !fidget && !gesture && pool) {
+        fidget = pool[Math.floor(Math.random() * pool.length)]!;
+        fidget.reset().play();
+        layer(fidget).now = 0;
+        fadeTo(fidget, 1, 2.5);
+        fidgetTimer = 14 + Math.random() * 16;
+      }
+      if (fidget && (fidget.time > fidget.getClip().duration - 0.7 || moving > 0.15)) stopFidget(moving > 0.15 ? 8 : 2.5);
+      // Seated: switch between upright and relaxed sitting now and then.
+      if (posture === 'seated') {
+        seatTimer -= dt;
+        if (seatTimer <= 0 && !fidget) {
+          seatIndex = (seatIndex + 1) % seatLoops.length;
+          for (const s of seatLoops) fadeTo(s, s === seatLoops[seatIndex] ? 1 : 0, 1.2);
+          seatTimer = 30 + Math.random() * 30;
+        }
+      }
+      // Gesture: ends a little before its recording (some are long loops), fades out.
+      if (gesture && time >= gesture.until) {
+        fadeTo(gesture.action, 0, 4);
+        gesture = null;
+      }
+
+      // Weights.
+      standWeight += ((posture === 'stand' && !running ? 1 : 0) - standWeight) * (1 - Math.exp(-dt * 8));
+      let fidgetWeight = 0;
+      for (const [a, l] of layers) {
+        l.now += (l.target - l.now) * (1 - Math.exp(-dt * l.rate));
+        if (l.target === 0 && l.now < 0.002) {
+          l.now = 0;
+          if (a.isRunning() && !idles.includes(a)) a.stop();
+        }
+        if (fidget === a || standFidgets.includes(a) || seatFidgets.includes(a)) fidgetWeight = Math.max(fidgetWeight, l.now);
+      }
+      for (const [a, l] of layers) {
+        let w = l.now;
+        // Gestures win over the body on the upper half; seated loops give way to seated fidgets.
+        if (gestureActions.has(a)) w *= 6;
+        else if (seatLoops.includes(a)) w *= 1 - fidgetWeight;
+        a.setEffectiveWeight(w);
+      }
+      const standing = (1 - moving) * standWeight * (posture === 'stand' ? 1 - fidgetWeight : 1);
+      idles.forEach((a, i) => {
+        const l = layer(a);
+        l.target = i === idleIndex ? 1 : 0;
+        l.rate = 0.8;
+        a.setEffectiveWeight(l.now * standing);
+      });
       GAITS.forEach((gait, i) => {
         const a = action(gait);
         const w = i === lo ? 1 - t : i === hi ? t : 0;
         a.setEffectiveWeight(w * moving * standWeight);
         a.time = ((phase + phaseOffset.get(gait)!) % 1) * a.getClip().duration;
       });
-      // The wave: weighted high so it wins over walking on the upper body, faded in and out.
-      if (waveAction.isRunning() && waveAction.time > waveAction.getClip().duration - 0.6) waveTarget = 0;
-      waving += (waveTarget - waving) * (1 - Math.exp(-dt * 6));
-      waveAction.setEffectiveWeight(waving * 6);
-      if (!waveAction.isRunning() && waving < 0.01) waveTarget = 0;
       mixer.update(dt);
 
       // Root motion of the running one-shot (sitting down, standing up).
@@ -405,6 +547,8 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
         }
       }
       face.update(dt, moving);
+      // Feet on the real ground (slopes of the hill), only while standing or walking.
+      if (ground) feet.update(dt, root, ground, posture === 'stand' && !running ? standWeight : 0);
     },
     dispose() {
       mixer.stopAllAction();
@@ -452,6 +596,105 @@ function recolourable(material: THREE.MeshStandardMaterial, uniforms: Record<str
       );
   };
   material.customProgramCacheKey = () => 'goldenhour-recolourable';
+}
+
+/*
+  Feet on the real ground. The recordings were made on a flat floor; on the
+  hill one foot would hang in the air and the other sink in. After the
+  recording is applied, each leg is bent (two-bone IK: thigh and knee) so its
+  foot lands where the ground really is, and the hips drop as far as the lower
+  foot needs. Only height is corrected; the step itself stays the recording's.
+*/
+function createFeet(body: THREE.Object3D, bone: (name: string) => THREE.Object3D) {
+  const legs = (['L', 'R'] as const).map(side => ({
+    thigh: bone(`Bip01 ${side} Thigh`),
+    calf: bone(`Bip01 ${side} Calf`),
+    foot: bone(`Bip01 ${side} Foot`),
+  }));
+  let hipDrop = 0;
+  const offsets = [0, 0];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const t = new THREE.Vector3();
+  const from = new THREE.Vector3();
+  const to = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  const parentQ = new THREE.Quaternion();
+  const rootPos = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const identity = new THREE.Quaternion();
+
+  /** Turns `bone` so that the direction from its position to `fromPoint` points at `toPoint` (world space). */
+  const aim = (joint: THREE.Object3D, origin: THREE.Vector3, fromPoint: THREE.Vector3, toPoint: THREE.Vector3) => {
+    from.subVectors(fromPoint, origin).normalize();
+    to.subVectors(toPoint, origin).normalize();
+    if (from.dot(to) > 0.99999) return;
+    q.setFromUnitVectors(from, to);
+    joint.parent!.getWorldQuaternion(parentQ);
+    // World rotation q expressed in the parent's frame, applied before the joint's own rotation.
+    const local = parentQ.clone().invert().multiply(q).multiply(parentQ);
+    joint.quaternion.premultiply(local);
+    joint.updateMatrixWorld(true);
+  };
+
+  return {
+    update(dt: number, root: THREE.Object3D, ground: (x: number, z: number) => number, weight: number) {
+      root.getWorldPosition(rootPos);
+      const base = ground(rootPos.x, rootPos.z);
+      body.updateMatrixWorld(true);
+      // How far each foot's ground is above (+) or below (−) the ground under the hips.
+      const wants = legs.map((leg, i) => {
+        leg.foot.getWorldPosition(c);
+        const d = THREE.MathUtils.clamp(ground(c.x, c.z) - base, -0.35, 0.35) * weight;
+        offsets[i]! += (d - offsets[i]!) * (1 - Math.exp(-dt * 14));
+        return offsets[i]!;
+      });
+      const drop = Math.min(0, ...wants);
+      hipDrop += (drop - hipDrop) * (1 - Math.exp(-dt * 10));
+      body.position.y = hipDrop;
+      body.updateMatrixWorld(true);
+      if (weight <= 0.001) return;
+      legs.forEach((leg, i) => {
+        const lift = wants[i]! - hipDrop; // how much higher than now this foot must go (≥ 0)
+        if (lift < 0.003) return;
+        leg.thigh.getWorldPosition(a);
+        leg.calf.getWorldPosition(b);
+        leg.foot.getWorldPosition(c);
+        t.copy(c);
+        t.y += lift;
+        const l1 = a.distanceTo(b);
+        const l2 = b.distanceTo(c);
+        const d = Math.min(a.distanceTo(t), l1 + l2 - 1e-4);
+        // Knee stays in the leg's own bending plane.
+        const plane = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
+        if (plane.lengthSq() < 1e-6) return;
+        const dir = t.clone().sub(a).normalize();
+        const cosA = THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+        let perp = new THREE.Vector3().crossVectors(plane, dir).normalize();
+        if (perp.dot(b.clone().sub(a)) < 0) perp = perp.negate();
+        const knee = a.clone().addScaledVector(dir, cosA * l1).addScaledVector(perp, Math.sqrt(1 - cosA * cosA) * l1);
+        aim(leg.thigh, a, b, knee);
+        leg.calf.getWorldPosition(b);
+        leg.foot.getWorldPosition(c);
+        aim(leg.calf, b, c, t);
+      });
+      // Tilt each foot to lie along the slope, so toes and heels do not dig in.
+      for (const leg of legs) {
+        leg.foot.getWorldPosition(c);
+        const e = 0.15;
+        normal.set(ground(c.x - e, c.z) - ground(c.x + e, c.z), 2 * e, ground(c.x, c.z - e) - ground(c.x, c.z + e)).normalize();
+        if (normal.y > 0.999) continue;
+        q.setFromUnitVectors(up, normal);
+        q.slerp(identity, 1 - weight * 0.85);
+        leg.foot.parent!.getWorldQuaternion(parentQ);
+        const local = parentQ.clone().invert().multiply(q).multiply(parentQ);
+        leg.foot.quaternion.premultiply(local);
+        leg.foot.updateMatrixWorld(true);
+      }
+    },
+  };
 }
 
 function splitTrack(name: string): [string, string] {

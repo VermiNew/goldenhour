@@ -8,42 +8,259 @@
   },
   "textureSize": 1024,
   "avatars": [
-    { "id": "Female_Adult_01", "sex": "f", "label": "Różowa koszula" },
-    { "id": "Female_Adult_02", "sex": "f", "label": "Biały sweter" },
-    { "id": "Female_Adult_04", "sex": "f", "label": "Skórzana kurtka" },
-    { "id": "Female_Adult_05", "sex": "f", "label": "Różowa marynarka" },
-    { "id": "Female_Adult_07", "sex": "f", "label": "Brązowa kurtka" },
-    { "id": "Female_Adult_08", "sex": "f", "label": "Szara koszulka" },
-    { "id": "Female_Adult_09", "sex": "f", "label": "Długi kardigan" },
-    { "id": "Female_Adult_12", "sex": "f", "label": "Bluza z kapturem" },
-    { "id": "Female_Adult_13", "sex": "f", "label": "Szara kamizelka" },
-    { "id": "Female_Adult_14", "sex": "f", "label": "Beżowy sweter" },
-    { "id": "Female_Adult_15", "sex": "f", "label": "Niebieska koszula" },
-    { "id": "Female_Adult_17", "sex": "f", "label": "Zielona koszulka" },
-    { "id": "Male_Adult_01", "sex": "m", "label": "Koszulka w paski" },
-    { "id": "Male_Adult_02", "sex": "m", "label": "Jasny sweter" },
-    { "id": "Male_Adult_04", "sex": "m", "label": "Kurtka z kapturem" },
-    { "id": "Male_Adult_06", "sex": "m", "label": "Czerwona bluzka" },
-    { "id": "Male_Adult_07", "sex": "m", "label": "Szara marynarka" },
-    { "id": "Male_Adult_08", "sex": "m", "label": "Błękitna koszula" },
-    { "id": "Male_Adult_09", "sex": "m", "label": "Granatowa koszulka" },
-    { "id": "Male_Adult_10", "sex": "m", "label": "Czerwona bluza" },
-    { "id": "Male_Adult_11", "sex": "m", "label": "Ciemna koszula" },
-    { "id": "Male_Adult_12", "sex": "m", "label": "Kurtka dżinsowa" },
-    { "id": "Male_Adult_16", "sex": "m", "label": "Niebieska koszulka" },
-    { "id": "Male_Adult_17", "sex": "m", "label": "Sportowa bluza" }
+    {
+      "id": "Female_Adult_01",
+      "sex": "f",
+      "label": "Różowa koszula"
+    },
+    {
+      "id": "Female_Adult_02",
+      "sex": "f",
+      "label": "Biały sweter"
+    },
+    {
+      "id": "Female_Adult_04",
+      "sex": "f",
+      "label": "Skórzana kurtka"
+    },
+    {
+      "id": "Female_Adult_05",
+      "sex": "f",
+      "label": "Różowa marynarka"
+    },
+    {
+      "id": "Female_Adult_07",
+      "sex": "f",
+      "label": "Brązowa kurtka"
+    },
+    {
+      "id": "Female_Adult_08",
+      "sex": "f",
+      "label": "Szara koszulka"
+    },
+    {
+      "id": "Female_Adult_09",
+      "sex": "f",
+      "label": "Długi kardigan"
+    },
+    {
+      "id": "Female_Adult_12",
+      "sex": "f",
+      "label": "Bluza z kapturem"
+    },
+    {
+      "id": "Female_Adult_13",
+      "sex": "f",
+      "label": "Szara kamizelka"
+    },
+    {
+      "id": "Female_Adult_14",
+      "sex": "f",
+      "label": "Beżowy sweter"
+    },
+    {
+      "id": "Female_Adult_15",
+      "sex": "f",
+      "label": "Niebieska koszula"
+    },
+    {
+      "id": "Female_Adult_17",
+      "sex": "f",
+      "label": "Zielona koszulka"
+    },
+    {
+      "id": "Male_Adult_01",
+      "sex": "m",
+      "label": "Koszulka w paski"
+    },
+    {
+      "id": "Male_Adult_02",
+      "sex": "m",
+      "label": "Jasny sweter"
+    },
+    {
+      "id": "Male_Adult_04",
+      "sex": "m",
+      "label": "Kurtka z kapturem"
+    },
+    {
+      "id": "Male_Adult_06",
+      "sex": "m",
+      "label": "Czerwona bluzka"
+    },
+    {
+      "id": "Male_Adult_07",
+      "sex": "m",
+      "label": "Szara marynarka"
+    },
+    {
+      "id": "Male_Adult_08",
+      "sex": "m",
+      "label": "Błękitna koszula"
+    },
+    {
+      "id": "Male_Adult_09",
+      "sex": "m",
+      "label": "Granatowa koszulka"
+    },
+    {
+      "id": "Male_Adult_10",
+      "sex": "m",
+      "label": "Czerwona bluza"
+    },
+    {
+      "id": "Male_Adult_11",
+      "sex": "m",
+      "label": "Ciemna koszula"
+    },
+    {
+      "id": "Male_Adult_12",
+      "sex": "m",
+      "label": "Kurtka dżinsowa"
+    },
+    {
+      "id": "Male_Adult_16",
+      "sex": "m",
+      "label": "Niebieska koszulka"
+    },
+    {
+      "id": "Male_Adult_17",
+      "sex": "m",
+      "label": "Sportowa bluza"
+    }
   ],
   "animations": [
-    { "name": "idle", "file": "idle_neutral_01", "folder": "static", "loop": true },
-    { "name": "idle_look", "file": "idle_look_around_01", "folder": "static", "loop": true },
-    { "name": "walk_slow", "file": "walk_stroll_01", "folder": "xy", "loop": true },
-    { "name": "walk", "file": "walk_neutral_01", "folder": "xy", "loop": true },
-    { "name": "run", "file": "run_slow_01", "folder": "xy", "loop": true },
-    { "name": "sit_down", "file": "sit_down_chair_01", "folder": "xyz", "loop": false },
-    { "name": "sit", "file": "sit_chair_idle_neutral_01", "folder": "static", "loop": true },
-    { "name": "stand_up", "file": "sit_stand_up_chair_01", "folder": "xyz", "loop": false },
-    { "name": "wave", "file": "wave_01", "folder": "static", "loop": false },
-    { "name": "talk", "file": "gestic_talk_relaxed_01", "folder": "static", "loop": true },
-    { "name": "clap", "file": "claphands_01", "folder": "static", "loop": false }
+    {
+      "name": "idle",
+      "file": "idle_neutral_01",
+      "folder": "static",
+      "loop": true
+    },
+    {
+      "name": "idle_look",
+      "file": "idle_look_around_01",
+      "folder": "static",
+      "loop": true
+    },
+    {
+      "name": "walk_slow",
+      "file": "walk_stroll_01",
+      "folder": "xy",
+      "loop": true
+    },
+    {
+      "name": "walk",
+      "file": "walk_neutral_01",
+      "folder": "xy",
+      "loop": true
+    },
+    {
+      "name": "run",
+      "file": "run_slow_01",
+      "folder": "xy",
+      "loop": true
+    },
+    {
+      "name": "sit_down",
+      "file": "sit_down_chair_01",
+      "folder": "xyz",
+      "loop": false
+    },
+    {
+      "name": "sit",
+      "file": "sit_chair_idle_neutral_01",
+      "folder": "static",
+      "loop": true
+    },
+    {
+      "name": "stand_up",
+      "file": "sit_stand_up_chair_01",
+      "folder": "xyz",
+      "loop": false
+    },
+    {
+      "name": "wave",
+      "file": "wave_01",
+      "folder": "static",
+      "loop": false
+    },
+    {
+      "name": "talk",
+      "file": "gestic_talk_relaxed_01",
+      "folder": "static",
+      "loop": true
+    },
+    {
+      "name": "clap",
+      "file": "claphands_01",
+      "folder": "static",
+      "loop": false
+    },
+    {
+      "name": "idle_2",
+      "file": "idle_neutral_02",
+      "folder": "static",
+      "loop": true
+    },
+    {
+      "name": "idle_3",
+      "file": "idle_neutral_03",
+      "folder": "static",
+      "loop": true
+    },
+    {
+      "name": "fidget_stretch",
+      "file": "idle_stretch_arms_01",
+      "folder": "static",
+      "loop": false
+    },
+    {
+      "name": "fidget_look",
+      "file": "idle_look_around_02",
+      "folder": "static",
+      "loop": false
+    },
+    {
+      "name": "fidget_hair",
+      "file": "idle_touch_hair_01",
+      "folder": "static",
+      "loop": false
+    },
+    {
+      "name": "fidget_scratch",
+      "file": "idle_scratch_head_01",
+      "folder": "static",
+      "loop": false
+    },
+    {
+      "name": "sit_relaxed",
+      "file": "sit_chair_idle_relaxed_01",
+      "folder": "static",
+      "loop": true
+    },
+    {
+      "name": "sit_look",
+      "file": "sit_chair_idle_look_around",
+      "folder": "static",
+      "loop": false
+    },
+    {
+      "name": "sit_hair",
+      "file": "sit_chair_idle_touch_hair",
+      "folder": "static",
+      "loop": false
+    },
+    {
+      "name": "cheer",
+      "file": "cheer_01",
+      "folder": "static",
+      "loop": false
+    },
+    {
+      "name": "invite_sit",
+      "file": "invite_sit",
+      "folder": "static",
+      "loop": false
+    }
   ]
 }

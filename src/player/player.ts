@@ -12,10 +12,11 @@
     shape); the camera never dips below the ground.
   - E near a bench: the character walks to the seat, turns and sits down (the
     recording carries it back onto the seat). E or any walking key stands up.
-    Q waves.
+    Q waves; G opens the gestures.
 */
 import * as THREE from 'three';
 import type { Avatar } from '../avatar/avatar.ts';
+import { DEFAULT_CONTROLS, type ControlSettings } from '../settings/preferences.ts';
 import { TERRAIN_SIZE, type Seat } from '../world/layout.ts';
 import { heightAt } from '../world/terrain.ts';
 
@@ -31,6 +32,8 @@ export interface Player {
   place(x: number, z: number, yaw: number, cameraInFront?: boolean): void;
   /** Camera distance in third person, metres. */
   setDistance(metres: number): void;
+  /** Mouse speed, invert, how looking around works, default camera distance. */
+  setControls(controls: ControlSettings): void;
   setAvatar(avatar: Avatar): void;
   /** Keys and mouse do nothing while a menu is open. */
   setEnabled(enabled: boolean): void;
@@ -59,6 +62,7 @@ export function createPlayer(
   onPrompt: (prompt: Prompt) => void = () => undefined,
 ): Player {
   let current = avatar;
+  current.setGround(heightAt);
   let yaw = 0; // camera yaw; 0 looks towards -z
   let pitch = -0.18;
   let distance = 3.1;
@@ -103,12 +107,22 @@ export function createPlayer(
     keys.delete(e.code);
   };
   const blur = () => keys.clear();
+  let controls: ControlSettings = { ...DEFAULT_CONTROLS };
   const look = (dx: number, dy: number) => {
-    yaw -= dx * 0.0024;
-    pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, firstPerson ? -1.35 : -1.1, firstPerson ? 1.3 : 0.55);
+    yaw -= dx * 0.0024 * controls.sensitivity;
+    pitch = THREE.MathUtils.clamp(
+      pitch - dy * 0.0022 * controls.sensitivity * (controls.invertY ? -1 : 1),
+      firstPerson ? -1.35 : -1.1,
+      firstPerson ? 1.3 : 0.55,
+    );
   };
   const pointerdown = (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !enabled) return;
+    if (controls.look === 'lock') {
+      // Click once: the cursor hides and the mouse looks around until Esc.
+      if (document.pointerLockElement !== element) void element.requestPointerLock?.();
+      return;
+    }
     dragging = true;
     element.setPointerCapture(e.pointerId);
   };
@@ -269,7 +283,9 @@ export function createPlayer(
           // There: turn to face away from the bench, then sit.
           position.set(approach.start.x, 0, approach.start.z);
           let turnBy = ((approach.seat.facing - facing + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-          facing += THREE.MathUtils.clamp(turnBy, -5 * dt, 5 * dt);
+          const step = THREE.MathUtils.clamp(turnBy, -5 * dt, 5 * dt);
+          facing += step;
+          current.setTurnRate(dt > 0 ? step / dt : 0);
           turnBy = ((approach.seat.facing - facing + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
           velocity.set(0, 0, 0);
           if (Math.abs(turnBy) < 0.04) {
@@ -323,6 +339,7 @@ export function createPlayer(
       const turn = (firstPerson ? 10 : 7) * dt;
       delta = THREE.MathUtils.clamp(delta, -turn * Math.max(1, Math.abs(delta)), turn * Math.max(1, Math.abs(delta)));
       facing += delta;
+      current.setTurnRate(dt > 0 ? delta / dt : 0);
 
       current.root.position.set(position.x, heightAt(position.x, position.z), position.z);
       current.root.rotation.y = facing;
@@ -349,6 +366,8 @@ export function createPlayer(
       if (!on) {
         keys.clear();
         dragging = false;
+        // Menus need the cursor.
+        if (document.pointerLockElement === element) document.exitPointerLock();
       }
     },
     setPortrait(on) {
@@ -356,12 +375,19 @@ export function createPlayer(
       // The face must be there to be seen.
       current.setHeadVisible(on || !firstPerson);
     },
+    setControls(next) {
+      const distanceChanged = next.cameraDistance !== controls.cameraDistance;
+      controls = { ...next };
+      if (distanceChanged) distance = controls.cameraDistance;
+      if (controls.look === 'hold' && document.pointerLockElement === element) document.exitPointerLock();
+    },
     setDistance(metres) {
       distance = THREE.MathUtils.clamp(metres, 0.8, 7);
       placeCamera(0);
     },
     setAvatar(next) {
       current = next;
+      current.setGround(heightAt);
       current.setHeadVisible(!firstPerson);
     },
     dispose() {
