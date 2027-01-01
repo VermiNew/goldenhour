@@ -21,3 +21,15 @@ All notable changes to Goldenhour are written here. The format follows
   occlusion, glow, antialiasing, grass density and view distance.
 - A loading screen that prepares every shader before the garden shows, and a walking camera (WASD, mouse, Shift).
 - `npm run shots`: screenshots from fixed viewpoints for checking changes.
+- The world plan (`docs/world.md`): what the garden is, its nooks, life, light and performance budget.
+- The garden sits in a forest: a ring of real trees and, behind it, a deep forest of tree pictures
+  (impostors) that closes every horizon; trees switch to simpler versions with distance.
+- Light: haze that glows warm towards the sun and cool away from it, light shafts through trees and over
+  the hill, the pond mirroring the trees and sky (Wysokie and Ultra), glowing lantern glass, dust and pollen
+  lighting up against the sun.
+- Every model in a near and a far version, swapped per placement, with small plants hidden in the distance.
+
+### Changed
+
+- Benches are now the two-seat bench from the bench kit, without the stool and loose parts beside it.
+- The meadow is a deeper green instead of straw-yellow, and the lawn blades are a little fuller.

@@ -1,28 +1,48 @@
 /*
-  The pond's surface. A standard physical material does the reflections of the
-  sky and the sun's glint; the shader adds small moving ripples, a colour that
-  deepens with the water's depth (read from the same height map as the ground)
-  and a clear, soft edge along the shore.
+  The pond's surface. A standard physical material does the sun's glint; the
+  shader adds small moving ripples, a colour that deepens with the water's depth
+  (read from the same height map as the ground) and a clear, soft edge along the
+  shore.
+
+  Reflections: on Wysokie and Ultra the scene is drawn a second time, mirrored
+  in the water plane, at a reduced resolution and without the grass (three.js
+  Reflector does the mirror camera and clipping). The water then shows the real
+  trees, hill and sky, rippled, with the right amount depending on the viewing
+  angle (Fresnel). On lower presets the water reflects only the sky.
 */
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { DETAIL_SIZE, POND } from './layout.ts';
 import type { GroundMasks } from './terrain.ts';
 
 export interface Water {
   mesh: THREE.Mesh;
   update(time: number): void;
+  /** Draws the mirrored scene into the reflection texture; call before the frame is drawn. */
+  renderReflection(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, hidden: THREE.Object3D[]): void;
+  /** Reflection resolution as a fraction of the screen; 0 turns planar reflections off. */
+  setReflectionScale(scale: number, width: number, height: number): void;
 }
 
 export function createWater(masks: GroundMasks): Water {
   const span = Math.max(POND.rx, POND.rz) * 2 + 6;
+  // Lies in the local XY plane and is turned flat by the mesh's rotation: that is what Reflector expects.
   const geometry = new THREE.PlaneGeometry(span, span, 1, 1);
-  geometry.rotateX(-Math.PI / 2);
+  const reflector = new Reflector(geometry, { textureWidth: 512, textureHeight: 512, clipBias: 0.003, multisample: 0 });
+  reflector.rotation.x = -Math.PI / 2;
+  reflector.position.set(POND.x, POND.level, POND.z);
+  reflector.updateMatrixWorld();
+  const reflectorUniforms = (reflector.material as THREE.ShaderMaterial).uniforms;
+  let reflectionScale = 0;
 
   const uniforms = {
     uHeight: { value: masks.height },
     uDetailSize: { value: DETAIL_SIZE },
     uLevel: { value: POND.level },
     uTime: { value: 0 },
+    uReflection: { value: reflector.getRenderTarget().texture },
+    uReflMatrix: { value: reflectorUniforms.textureMatrix!.value as THREE.Matrix4 },
+    uPlanar: { value: 0 },
   };
 
   const material = new THREE.MeshStandardMaterial({
@@ -35,17 +55,22 @@ export function createWater(masks: GroundMasks): Water {
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nuniform mat4 uReflMatrix;\nvarying vec3 vWaterPos;\nvarying vec4 vReflUv;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvReflUv = uReflMatrix * vec4(transformed, 1.0);',
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${WATER_PARS}`)
       .replace('#include <map_fragment>', WATER_COLOR)
-      .replace('#include <normal_fragment_maps>', WATER_NORMAL);
+      .replace('#include <normal_fragment_maps>', WATER_NORMAL)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${WATER_REFLECTION}`);
   };
   material.customProgramCacheKey = () => 'goldenhour-water';
 
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Pond';
+  mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(POND.x, POND.level, POND.z);
   mesh.receiveShadow = true;
   mesh.renderOrder = 2;
@@ -55,10 +80,27 @@ export function createWater(masks: GroundMasks): Water {
     update(time) {
       uniforms.uTime.value = time;
     },
+    renderReflection(renderer, scene, camera, hidden) {
+      if (reflectionScale <= 0) return;
+      const was = hidden.map(o => o.visible);
+      hidden.forEach(o => (o.visible = false));
+      mesh.visible = false;
+      reflector.onBeforeRender(renderer, scene, camera, undefined as never, undefined as never, undefined as never);
+      mesh.visible = true;
+      hidden.forEach((o, i) => (o.visible = was[i]!));
+    },
+    setReflectionScale(scale, width, height) {
+      reflectionScale = scale;
+      uniforms.uPlanar.value = scale > 0 ? 1 : 0;
+      if (scale > 0) reflector.getRenderTarget().setSize(Math.max(64, Math.round(width * scale)), Math.max(64, Math.round(height * scale)));
+    },
   };
 }
 
 const WATER_PARS = /* glsl */ `
+uniform sampler2D uReflection;
+uniform float uPlanar;
+varying vec4 vReflUv;
 uniform sampler2D uHeight;
 uniform float uDetailSize;
 uniform float uLevel;
@@ -93,13 +135,28 @@ diffuseColor.a = smoothstep(0.0, 0.3, depth) * 0.96;
 `;
 
 const WATER_NORMAL = /* glsl */ `
+vec3 waterWorldN;
 {
   vec2 p = vWaterPos.xz;
   float e = 0.06;
   float h0 = wWaves(p);
   float hx = wWaves(p + vec2(e, 0.0));
   float hz = wWaves(p + vec2(0.0, e));
-  vec3 worldN = normalize(vec3(-(hx - h0) / e * 0.07, 1.0, -(hz - h0) / e * 0.07));
-  normal = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);
+  waterWorldN = normalize(vec3(-(hx - h0) / e * 0.07, 1.0, -(hz - h0) / e * 0.07));
+  normal = normalize((viewMatrix * vec4(waterWorldN, 0.0)).xyz);
+}
+`;
+
+/*
+  Replaces the sky-only reflection with the mirrored scene, nudged by the ripples,
+  weighted by Fresnel: almost a mirror at a grazing angle, see-through from above.
+*/
+const WATER_REFLECTION = /* glsl */ `
+if (uPlanar > 0.5) {
+  vec2 ruv = vReflUv.xy / vReflUv.w + waterWorldN.xz * 0.045;
+  vec3 mirrored = texture2D(uReflection, ruv).rgb;
+  float cosV = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
+  reflectedLight.indirectSpecular = mirrored * fresnel;
 }
 `;

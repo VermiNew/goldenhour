@@ -26,6 +26,16 @@ export interface GraphicsSettings {
   grassRadius: number;
   /** How far the camera sees before the haze takes over, metres. */
   viewDistance: number;
+  /** Pond reflections: fraction of the screen resolution the mirrored scene is drawn at; 0 reflects only the sky. */
+  reflections: number;
+  /** Light shafts from the low sun through trees and over the hill. */
+  lightShafts: boolean;
+  /** Specks of dust and pollen that light up against the sun. */
+  dust: number;
+  /** How far from the camera models keep their full detail, relative to the default. */
+  detailDistance: number;
+  /** Trees in the forest ring around the garden. */
+  forestTrees: number;
   /** Texture resolution for the ground. */
   groundTextureSize: 512 | 1024;
   anisotropy: number;
@@ -43,6 +53,11 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov'
     grassBlades: 0,
     grassRadius: 0,
     viewDistance: 260,
+    detailDistance: 0.6,
+    reflections: 0,
+    lightShafts: false,
+    dust: 0,
+    forestTrees: 90,
     groundTextureSize: 512,
     anisotropy: 2,
   },
@@ -56,6 +71,11 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov'
     grassBlades: 30_000,
     grassRadius: 14,
     viewDistance: 340,
+    detailDistance: 0.8,
+    reflections: 0,
+    lightShafts: false,
+    dust: 250,
+    forestTrees: 140,
     groundTextureSize: 1024,
     anisotropy: 4,
   },
@@ -69,6 +89,11 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov'
     grassBlades: 70_000,
     grassRadius: 20,
     viewDistance: 420,
+    detailDistance: 1,
+    reflections: 0.5,
+    lightShafts: true,
+    dust: 500,
+    forestTrees: 190,
     groundTextureSize: 1024,
     anisotropy: 8,
   },
@@ -82,6 +107,11 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov'
     grassBlades: 130_000,
     grassRadius: 27,
     viewDistance: 480,
+    detailDistance: 1.5,
+    reflections: 0.75,
+    lightShafts: true,
+    dust: 700,
+    forestTrees: 240,
     groundTextureSize: 1024,
     anisotropy: 16,
   },

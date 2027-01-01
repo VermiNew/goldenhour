@@ -100,7 +100,7 @@ export function createGrass(masks: GroundMasks, sunDirection: THREE.Vector3, sun
     uLawn: { value: new THREE.Vector4(LAWN.x, LAWN.z, LAWN.rx, LAWN.rz) },
   };
 
-  const material = new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -197,7 +197,7 @@ bladeHeight = mix(bladeHeight, meadowHeight, wild);
 float nearPath = textureLod(uMask, muv, 3.0).r;
 bladeHeight *= mix(1.0, 0.45, smoothstep(0.05, 0.35, nearPath) * wild);
 bladeHeight *= aBlade.z;
-float bladeWidth = mix(0.013, 0.022, aRand.z) * mix(1.0, 1.45, wild);
+float bladeWidth = mix(0.016, 0.026, aRand.z) * mix(1.0, 1.35, wild);
 float gScale = keep * mix(0.0, 1.0, fade);
 
 float gY = uv.y;
@@ -226,12 +226,17 @@ vec3 bladeWorld = vec3(worldXZ.x + tuftSpot.x * gScale, groundY, worldXZ.y + tuf
 // Normal: the blade's face, rounded across its width and blended towards the sky.
 vec3 faceN = normalize(vec3(facing.x, 0.35, facing.y));
 vec3 roundN = normalize(faceN + vec3(across.x, 0.0, across.y) * gSide * 1.2);
-vec3 objectNormal = normalize(mix(roundN, vec3(0.0, 1.0, 0.0), 0.35));
+// Mostly the ground's normal, like grass in most games: blades standing side-on to the
+// low sun would otherwise catch four times the light of the ground and turn straw-yellow.
+vec3 objectNormal = normalize(mix(roundN, vec3(0.0, 1.0, 0.0), 0.68));
 
 // Colour: dark at the root, warm light green at the tip; a few dry, straw-coloured blades.
-vec3 rootC = vec3(0.03, 0.055, 0.012);
-vec3 tipC = mix(vec3(0.11, 0.21, 0.04), vec3(0.16, 0.24, 0.05), patchNoise);
-float dry = smoothstep(0.9, 1.0, aRand.w) * 0.8 + wild * (0.04 + 0.2 * gNoise(worldXZ * 0.09 + 9.0));
+vec3 rootC = vec3(0.042, 0.072, 0.017);
+// Little red in the greens: the low orange sun already warms them a lot.
+vec3 tipC = mix(vec3(0.075, 0.2, 0.045), vec3(0.115, 0.235, 0.05), patchNoise);
+// The meadow is a deeper, cooler green than the mown lawn, with only a few dry stems.
+tipC = mix(tipC, vec3(0.03, 0.115, 0.042), wild * 0.85);
+float dry = smoothstep(0.92, 1.0, aRand.w) * 0.7 + wild * (0.02 + 0.1 * gNoise(worldXZ * 0.09 + 9.0));
 tipC = mix(tipC, vec3(0.3, 0.28, 0.11), dry);
 tipC *= 0.85 + 0.3 * gHash(home * 17.0);
 vGrassColor = mix(rootC, tipC, smoothstep(0.0, 0.85, gY));
@@ -256,6 +261,9 @@ const GRASS_FRAGMENT_LIGHT = /* glsl */ `
   float rootShade = mix(0.35, 1.0, smoothstep(0.0, 0.6, vBladeY));
   reflectedLight.indirectDiffuse *= rootShade;
   reflectedLight.directDiffuse *= mix(0.55, 1.0, rootShade);
+  // Thin blades barely mirror the sky; without this the meadow turns a pale, washed-out straw colour.
+  reflectedLight.indirectSpecular *= 0.2 * rootShade;
+  reflectedLight.directSpecular *= 0.35;
   vec3 viewDirW = normalize(cameraPosition - vWorldPositionGrass);
   float back = pow(max(dot(-viewDirW, normalize(uSunDir)), 0.0), 3.0);
   totalEmissiveRadiance += uSunColor * vGrassColor * back * vBladeY * 0.8;

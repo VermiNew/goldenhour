@@ -13,8 +13,10 @@ import { SUN_AZIMUTH_TARGET } from './layout.ts';
 export interface Sky {
   dome: THREE.Mesh;
   environment: THREE.Texture;
-  /** Unit vector pointing from the ground towards the sun. */
+  /** Unit vector from the ground towards the sun that lights the scene (raised a little for softer shadows). */
   sunDirection: THREE.Vector3;
+  /** Unit vector towards the sun as it appears in the sky photo: where light shafts come from. */
+  skySunDirection: THREE.Vector3;
   /** Average colour of the horizon, for the haze. */
   horizonColor: THREE.Color;
   /** Call every frame with the camera position, so the sky stays infinitely far away. */
@@ -138,6 +140,13 @@ export async function createSky(renderer: THREE.WebGLRenderer): Promise<Sky> {
     Math.sin(SUN_AZIMUTH_TARGET) * Math.cos(elevation),
   ).normalize();
 
+  const skyElevation = THREE.MathUtils.clamp(sun.elevation, THREE.MathUtils.degToRad(2), THREE.MathUtils.degToRad(30));
+  const skySunDirection = new THREE.Vector3(
+    Math.cos(SUN_AZIMUTH_TARGET) * Math.cos(skyElevation),
+    Math.sin(skyElevation),
+    Math.sin(SUN_AZIMUTH_TARGET) * Math.cos(skyElevation),
+  ).normalize();
+
   skyTexture.colorSpace = THREE.NoColorSpace;
   skyTexture.minFilter = THREE.LinearFilter;
   skyTexture.magFilter = THREE.LinearFilter;
@@ -194,6 +203,7 @@ export async function createSky(renderer: THREE.WebGLRenderer): Promise<Sky> {
     dome,
     environment,
     sunDirection,
+    skySunDirection,
     horizonColor,
     follow(camera) {
       dome.position.copy(camera.position);

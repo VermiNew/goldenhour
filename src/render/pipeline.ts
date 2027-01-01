@@ -9,6 +9,8 @@ import {
   BrightnessContrastEffect,
   EffectComposer,
   EffectPass,
+  GodRaysEffect,
+  KernelSize,
   HueSaturationEffect,
   RenderPass,
   SMAAEffect,
@@ -50,6 +52,8 @@ export function createPipeline(
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
   settings: GraphicsSettings,
+  /** A small disc where the sun is in the sky; light shafts stream from it. Kept out of the scene itself. */
+  sunSource: THREE.Mesh,
 ): Pipeline {
   let composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
   let current = settings;
@@ -73,6 +77,22 @@ export function createPipeline(
     }
 
     const effects: Effect[] = [];
+    if (s.lightShafts) {
+      // Soft, warm shafts: only where the sun is actually blocked by the hill, the trees or the forest.
+      effects.push(
+        new GodRaysEffect(camera, sunSource, {
+          resolutionScale: 0.5,
+          kernelSize: KernelSize.SMALL,
+          blur: true,
+          density: 0.94,
+          decay: 0.93,
+          weight: 0.32,
+          exposure: 0.42,
+          samples: 48,
+          clampMax: 1,
+        }),
+      );
+    }
     if (s.bloom > 0) {
       effects.push(new BloomEffect({ intensity: s.bloom * 1.4, luminanceThreshold: 1.1, luminanceSmoothing: 0.35, mipmapBlur: true, radius: 0.72 }));
     }

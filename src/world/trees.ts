@@ -10,12 +10,15 @@
 import { Tree } from '@dgreenheck/ez-tree';
 import * as THREE from 'three';
 import { heightAt } from './terrain.ts';
-import type { TreeSpot } from './layout.ts';
+import { SUN_AZIMUTH_TARGET, type TreeSpot } from './layout.ts';
 import { rng } from './noise.ts';
+import { createImpostorForest, type ImpostorSpot } from './impostors.ts';
 
 export interface Trees {
   group: THREE.Group;
   update(time: number): void;
+  /** Scales the distances at which trees switch to simpler versions (graphics presets). */
+  setDetail(scale: number): void;
 }
 
 interface Variant {
@@ -65,13 +68,20 @@ function standardLeaves(old: THREE.MeshPhongMaterial, tint: THREE.Color): THREE.
         /* glsl */ `#include <begin_vertex>
         // Sway grows with height in the crown; each tree gets its own phase from its position.
         vec3 treeOrigin = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #ifdef USE_INSTANCING
+          treeOrigin += instanceMatrix[3].xyz;
+        #endif
         float phase = dot(treeOrigin.xz, vec2(0.13, 0.29));
         float sway = sin(uTime * 0.9 + phase + position.y * 0.02) * 0.6 + sin(uTime * 2.3 + phase * 1.7 + position.x * 0.05) * 0.25;
         float flutter = sin(uTime * 6.0 + position.x * 0.8 + position.z * 0.6) * 0.12;
         float heightFactor = clamp(position.y / 60.0, 0.0, 1.0);
         transformed.x += (sway * 0.8 + flutter) * heightFactor;
         transformed.z += (sway * 0.35 + flutter * 0.7) * heightFactor;
-        vLeafWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+        #ifdef USE_INSTANCING
+          vLeafWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+        #else
+          vLeafWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        #endif`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nvarying vec3 vLeafWorld;`)
@@ -115,10 +125,44 @@ const LEAF_TINTS: Record<string, THREE.Color> = {
   Bush: new THREE.Color().setRGB(0.7, 0.82, 0.56, THREE.SRGBColorSpace),
 };
 
-function buildVariant(preset: TreeSpot['preset'], seed: number): Variant {
+/**
+  Detail levels from the same seed, so a tree keeps its shape when it switches:
+  0 near (full), 1 middle (fewer, bigger leaf cards, thinner branch meshes),
+  2 far (the fewest cards, single-sided, coarse branches).
+*/
+/** 0 up close, 1 middle, 2 far, 3 the distant forest ring. */
+type Detail = 0 | 1 | 2 | 3;
+
+function simplify(options: Record<string, any>, detail: Detail): void {
+  if (detail === 0) return;
+  const branch = options.branch;
+  const leaves = options.leaves;
+  const keep = [1, 0.6, 0.35, 0.22][detail]!;
+  for (const key of Object.keys(branch.sections)) branch.sections[key] = Math.max(2, Math.round(branch.sections[key] * keep));
+  for (const key of Object.keys(branch.segments)) branch.segments[key] = Math.max(3, Math.round(branch.segments[key] * [1, 0.6, 0.4, 0.25][detail]!));
+  const leafKeep = [1, 0.5, 0.28, 0.2][detail]!;
+  if (detail === 3) {
+    // The thinnest twigs are invisible from a hundred metres: the forest ring drops them
+    // and hangs the leaves (fewer, bigger) on the branches one level up instead.
+    const twigsPerBranch = branch.children[branch.levels - 1] ?? 3;
+    branch.levels = Math.max(1, branch.levels - 1);
+    leaves.count = Math.max(1, Math.round(leaves.count * twigsPerBranch * leafKeep));
+    leaves.size *= 2.1;
+    leaves.start = Math.min(leaves.start, 0.1);
+    leaves.billboard = 'single';
+    return;
+  }
+  leaves.count = Math.max(1, Math.round(leaves.count * leafKeep));
+  // Bigger cards keep the crown as full as before with far fewer of them.
+  leaves.size *= 1 / Math.sqrt(leafKeep) * 0.92;
+  if (detail >= 2) leaves.billboard = 'single';
+}
+
+function buildVariant(preset: TreeSpot['preset'], seed: number, detail: Detail = 0): Variant {
   const tree = new Tree();
   tree.loadPreset(preset);
   tree.options.seed = seed;
+  simplify(tree.options as unknown as Record<string, any>, detail);
   tree.generate();
 
   const kind = preset.split(' ')[0] ?? 'Oak';
@@ -133,7 +177,7 @@ function buildVariant(preset: TreeSpot['preset'], seed: number): Variant {
   crownNormals(leaves.geometry);
 
   const group = new THREE.Group();
-  group.name = `${preset} #${seed}`;
+  group.name = `${preset} #${seed} detail ${detail}`;
   for (const mesh of [branches, leaves]) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -143,43 +187,171 @@ function buildVariant(preset: TreeSpot['preset'], seed: number): Variant {
   return { source: group, height: Math.max(1, box.max.y) };
 }
 
-export function createTrees(spots: TreeSpot[], sunDirection: THREE.Vector3, sunColor: THREE.Color): Trees {
+/** Distances (metres) at which a garden tree switches to detail 1 and 2. */
+const LOD_DISTANCES: [number, number] = [26, 60];
+
+export function createTrees(
+  renderer: THREE.WebGLRenderer,
+  spots: TreeSpot[],
+  sunDirection: THREE.Vector3,
+  sunColor: THREE.Color,
+  forestCount: number,
+): Trees {
   leafUniforms.uSunDir.value.copy(sunDirection);
   leafUniforms.uSunColor.value.copy(sunColor);
 
   // A few variants per kind is plenty: each spot also gets its own size, turn and lean.
-  const variants = new Map<string, Variant[]>();
-  const variantOf = (spot: TreeSpot): Variant => {
-    let list = variants.get(spot.preset);
-    if (!list) {
-      const count = spot.preset.startsWith('Bush') ? 2 : 3;
-      list = Array.from({ length: count }, (_, i) => buildVariant(spot.preset, 1000 + i * 137 + spot.preset.length));
-      variants.set(spot.preset, list);
+  const cache = new Map<string, Variant[]>();
+  const levelsOf = (preset: TreeSpot['preset'], index: number): Variant[] => {
+    const key = `${preset}/${index}`;
+    let levels = cache.get(key);
+    if (!levels) {
+      const seed = 1000 + index * 137 + preset.length;
+      // Bushes are small and low: one detail level is enough.
+      levels = preset.startsWith('Bush') ? [buildVariant(preset, seed, 0)] : ([0, 1, 2] as Detail[]).map(d => buildVariant(preset, seed, d));
+      cache.set(key, levels);
     }
-    return list[spot.seed % list.length]!;
+    return levels;
   };
 
   const group = new THREE.Group();
   group.name = 'Trees';
   const r = rng(77);
+  const lods: { lod: THREE.LOD; base: number[] }[] = [];
   for (const spot of spots) {
-    const variant = variantOf(spot);
-    const tree = variant.source.clone(false);
-    for (const child of variant.source.children) tree.add(child.clone());
-    const scale = spot.height / variant.height;
-    tree.scale.setScalar(scale);
-    tree.position.set(spot.x, heightAt(spot.x, spot.z) - 0.08, spot.z);
-    tree.rotation.set((r() - 0.5) * 0.05, r() * Math.PI * 2, (r() - 0.5) * 0.05);
-    tree.updateMatrixWorld(true);
-    tree.matrixAutoUpdate = false;
-    for (const child of tree.children) child.matrixAutoUpdate = false;
-    group.add(tree);
+    const count = spot.preset.startsWith('Bush') ? 2 : 3;
+    const levels = levelsOf(spot.preset, spot.seed % count);
+    const scale = spot.height / levels[0]!.height;
+    const lod = new THREE.LOD();
+    lod.name = `Tree ${spot.preset}`;
+    levels.forEach((level, i) => {
+      const tree = level.source.clone(false);
+      for (const child of level.source.children) tree.add(child.clone());
+      // Far levels cast no shadow: they are outside the sun's shadow area anyway.
+      if (i === 2) tree.traverse(o => (o.castShadow = false));
+      lod.addLevel(tree, i === 0 ? 0 : LOD_DISTANCES[i - 1]! * Math.max(1, spot.height / 14));
+    });
+    lod.scale.setScalar(scale);
+    lod.position.set(spot.x, heightAt(spot.x, spot.z) - 0.08, spot.z);
+    lod.rotation.set((r() - 0.5) * 0.05, r() * Math.PI * 2, (r() - 0.5) * 0.05);
+    lod.updateMatrixWorld(true);
+    group.add(lod);
+    lods.push({ lod, base: lod.levels.map(l => l.distance) });
   }
+
+  // The forest ring gets its own, even simpler trees.
+  const forestCache = new Map<string, Variant>();
+  const forestLevel = (preset: TreeSpot['preset'], index: number): Variant => {
+    const key = `${preset}/${index}`;
+    let variant = forestCache.get(key);
+    if (!variant) {
+      variant = buildVariant(preset, 1000 + index * 137 + preset.length, 3);
+      forestCache.set(key, variant);
+    }
+    return variant;
+  };
+  group.add(createForestBelt(forestCount, forestLevel));
+  group.add(createFarForest(renderer, forestCount * 11, forestLevel));
 
   return {
     group,
     update(time) {
       leafUniforms.uTime.value = time;
     },
+    setDetail(scale) {
+      for (const { lod, base } of lods) lod.levels.forEach((level, i) => (level.distance = base[i]! * scale));
+    },
   };
+}
+
+/**
+  The forest around the garden: a thick ring of far trees that closes the
+  horizon, so the garden feels like a clearing and never like the edge of the
+  world. Always far away, so it uses the simplest detail level, drawn as a
+  handful of instanced meshes, and casts no shadows.
+*/
+function createForestBelt(count: number, farLevel: (preset: TreeSpot['preset'], index: number) => Variant): THREE.Group {
+  const belt = new THREE.Group();
+  belt.name = 'Forest';
+  if (count <= 0) return belt;
+  const kinds: TreeSpot['preset'][] = ['Oak Large', 'Ash Large', 'Aspen Large'];
+  const r = rng(4242);
+  const spots = new Map<string, { variant: Variant; matrices: THREE.Matrix4[] }>();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  let placed = 0;
+  let attempts = 0;
+  while (placed < count && attempts < count * 20) {
+    attempts++;
+    const a = r() * Math.PI * 2;
+    // Towards the sun the forest stands farther and lower, so the low sun still shines over it.
+    const sunward = Math.max(0, Math.cos(a - SUN_AZIMUTH_TARGET));
+    const inner = 70 + sunward * 70;
+    const d = inner + Math.pow(r(), 0.8) * 34;
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    // Keep the view down the entrance avenue open.
+    if (Math.abs(x) < 10 && z > 60 && z < 110) continue;
+    const kind = kinds[Math.floor(r() * kinds.length)]!;
+    const index = Math.floor(r() * 3);
+    const variant = farLevel(kind, index);
+    const height = (15 + r() * 9) * (1 - sunward * 0.3);
+    const scale = height / variant.height;
+    q.setFromAxisAngle(up, r() * Math.PI * 2);
+    const key = `${kind}/${index}`;
+    const entry = spots.get(key) ?? { variant, matrices: [] };
+    entry.matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - 0.2, z), q, new THREE.Vector3(scale, scale * (0.9 + r() * 0.2), scale)));
+    spots.set(key, entry);
+    placed++;
+  }
+  for (const { variant, matrices } of spots.values()) {
+    for (const child of variant.source.children) {
+      const mesh = child as THREE.Mesh;
+      const instanced = new THREE.InstancedMesh(mesh.geometry, mesh.material, matrices.length);
+      matrices.forEach((m, i) => instanced.setMatrixAt(i, m));
+      instanced.instanceMatrix.needsUpdate = true;
+      instanced.computeBoundingSphere();
+      instanced.castShadow = false;
+      instanced.receiveShadow = true;
+      belt.add(instanced);
+    }
+  }
+  return belt;
+}
+
+/**
+  Behind the real forest ring, a deep forest of pictures (see impostors.ts)
+  reaching to the haze: the garden is a clearing in the woods from every side.
+*/
+function createFarForest(
+  renderer: THREE.WebGLRenderer,
+  count: number,
+  forestLevel: (preset: TreeSpot['preset'], index: number) => Variant,
+): THREE.Object3D {
+  const kinds: TreeSpot['preset'][] = ['Oak Large', 'Ash Large', 'Aspen Large'];
+  const trees: THREE.Object3D[] = [];
+  for (const kind of kinds) for (let i = 0; i < 3; i++) trees.push(forestLevel(kind, i).source);
+  const r = rng(9001);
+  const spots: ImpostorSpot[] = [];
+  let attempts = 0;
+  while (spots.length < count && attempts < count * 20) {
+    attempts++;
+    const a = r() * Math.PI * 2;
+    const sunward = Math.max(0, Math.cos(a - SUN_AZIMUTH_TARGET));
+    const inner = 98 + sunward * 60;
+    const d = inner + Math.pow(r(), 1.3) * 150;
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    if (Math.abs(x) < 9 && z > 60 && z < 140) continue;
+    const variant = Math.floor(r() * trees.length);
+    spots.push({
+      x,
+      y: heightAt(x, z) - 0.3,
+      z,
+      height: (16 + r() * 10) * (1 - sunward * 0.3),
+      variant,
+      flip: r() < 0.5,
+    });
+  }
+  return createImpostorForest(renderer, trees, spots);
 }

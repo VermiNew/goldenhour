@@ -4,7 +4,7 @@
 
   URL parameters (for testing and screenshots):
     ?preset=low|medium|high|ultra   graphics preset for this visit
-    ?shot=0..5                      start at one of the fixed viewpoints
+    ?shot=0..6                      start at one of the fixed viewpoints
     ?time=<seconds>                 freeze the wind at this moment
 */
 import './styles/main.css';
@@ -14,6 +14,8 @@ import { Progress } from './core/progress.ts';
 import { createPipeline, createRenderer } from './render/pipeline.ts';
 import { PRESET_LABELS, PRESETS, loadGraphics, presetSettings, saveGraphics, type GraphicsSettings, type PresetName } from './settings/graphics.ts';
 import { showLoading } from './ui/loading.ts';
+import { installAtmosphere } from './render/atmosphere.ts';
+import { createDust } from './world/dust.ts';
 import { createGrass } from './world/grass.ts';
 import { SPAWN, placements, trees } from './world/layout.ts';
 import { createProps } from './world/props.ts';
@@ -38,6 +40,7 @@ const SHOTS: [number, number, number, number][] = [
   [-31, -30, -2.37, -0.18],
   [-31, 19, 0.7, -0.12],
   [-6, 4, 0.6, -0.32],
+  [10.5, -17.5, -1.62, -0.1],
 ];
 
 function fogDensity(viewDistance: number): number {
@@ -70,6 +73,15 @@ async function start(): Promise<void> {
 
   const sun = createSunlight(scene, sky.sunDirection, settings);
   const sunRadiance = SUN_COLOR.clone().multiplyScalar(SUN_INTENSITY * 0.35);
+  // Haze glows warm towards the photo's sun, cooler away from it. Must run before anything compiles.
+  installAtmosphere(sky.skySunDirection, sky.horizonColor.clone().lerp(SUN_COLOR, 0.55).multiplyScalar(1.7));
+
+  // The disc light shafts stream from: where the sun sits in the sky photo, far away, never drawn itself.
+  const sunSource = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 24, 12),
+    new THREE.MeshBasicMaterial({ color: SUN_COLOR.clone().multiplyScalar(1.6), transparent: true, depthWrite: false, fog: false }),
+  );
+  sunSource.name = 'Sun disc';
 
   const terrain = await progress.run('Kładę ziemię i żwir', 3, () => createTerrain(masks, settings));
   scene.add(terrain.mesh);
@@ -82,14 +94,26 @@ async function start(): Promise<void> {
 
   const treeSet = await progress.run('Sadzę drzewa', 3, async () => {
     await nextFrame();
-    return createTrees(spots, sky.sunDirection, sunRadiance);
+    return createTrees(renderer, spots, sky.sunDirection, sunRadiance, settings.forestTrees);
   });
   scene.add(treeSet.group);
 
   const props = await progress.run('Stawiam ławki i kwiaty', 4, () => createProps(placements()));
   scene.add(props.group);
+  props.setDetail(settings.detailDistance);
+  treeSet.setDetail(settings.detailDistance);
 
-  const pipeline = createPipeline(renderer, scene, camera, settings);
+  const dust = createDust(Math.max(1, settings.dust), sky.skySunDirection, sunRadiance);
+  dust.points.visible = settings.dust > 0;
+  scene.add(dust.points);
+
+  const pipeline = createPipeline(renderer, scene, camera, settings, sunSource);
+  const syncResolution = () => {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    water.setReflectionScale(settings.reflections, size.x, size.y);
+    (dust.points.material as THREE.ShaderMaterial).uniforms.uPixelRatio!.value = renderer.getPixelRatio();
+  };
+  syncResolution();
   // Count draw calls and triangles for the whole frame, not only the last post-processing pass.
   renderer.info.autoReset = false;
   const walk = createWalkCamera(camera, canvas);
@@ -103,10 +127,20 @@ async function start(): Promise<void> {
   const updateWorld = (dt: number) => {
     walk.update(dt);
     sky.follow(camera);
+    const sunDistance = camera.far * 0.85;
+    sunSource.position.copy(camera.position).addScaledVector(sky.skySunDirection, sunDistance);
+    sunSource.scale.setScalar(sunDistance * 0.05);
+    sunSource.updateMatrixWorld();
+    dust.update(time, camera);
     sun.update(camera);
     grass.update(time, camera);
     water.update(time);
     treeSet.update(time);
+    props.update(camera);
+    // The reflection is small and rippled: simpler trees and no small plants look the same there.
+    treeSet.setDetail(settings.detailDistance * 0.4);
+    water.renderReflection(renderer, scene, camera, [grass.mesh, dust.points, ...props.small]);
+    treeSet.setDetail(settings.detailDistance);
   };
 
   // Warm-up: compile every shader and draw a few frames while the loading screen is still up.
@@ -131,6 +165,10 @@ async function start(): Promise<void> {
     fog.density = fogDensity(settings.viewDistance);
     camera.far = settings.viewDistance * 1.6;
     camera.updateProjectionMatrix();
+    dust.points.visible = settings.dust > 0;
+    props.setDetail(settings.detailDistance);
+    treeSet.setDetail(settings.detailDistance);
+    syncResolution();
     showQuality(PRESET_LABELS[settings.preset as PresetName] ?? 'Własne');
   };
 
@@ -139,14 +177,18 @@ async function start(): Promise<void> {
     const index = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
     if (index >= 0) applySettings(presetSettings(presets[index]!));
   });
-  window.addEventListener('resize', () => pipeline.resize());
+  window.addEventListener('resize', () => {
+    pipeline.resize();
+    syncResolution();
+  });
 
   const frame = () => {
     clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
     if (frozenTime === null) time += dt;
-    updateWorld(dt);
+    // Reset first, so the pond's reflection pass is counted too.
     renderer.info.reset();
+    updateWorld(dt);
     pipeline.render(dt);
     requestAnimationFrame(frame);
   };
