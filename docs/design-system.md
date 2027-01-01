@@ -58,6 +58,9 @@ The scene provides the colour; the interface stays warm and neutral.
   with `--text` for everything else. Height at least 44 px.
 - **Sliders, switches, selects, checkboxes, scrollbars:** always our own look (see
   `src/styles/controls.css`). Never the browser default.
+- **Character picker:** a panel on the right, the live character on the left. Cards: the
+  character's picture and a two-word description of their clothes; the chosen one has a 2 px
+  honey inset ring.
 - **Every setting row** has a ↺ reset that shows only when the value differs from
   its default.
 - **Voice panel:** left edge, vertically centred. One row per person: portrait

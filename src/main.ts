@@ -22,6 +22,7 @@ import { createPlayer, type Collider } from './player/player.ts';
 import { Progress } from './core/progress.ts';
 import { createPipeline, createRenderer } from './render/pipeline.ts';
 import { PRESET_LABELS, PRESETS, loadGraphics, presetSettings, saveGraphics, type GraphicsSettings, type PresetName } from './settings/graphics.ts';
+import { createCharacterPicker } from './ui/character-picker.ts';
 import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
@@ -120,7 +121,7 @@ async function start(): Promise<void> {
   const catalog = await progress.run('Przychodzi Twoja postać', 2, () => loadCatalog());
   const wanted = params.get('avatar') ?? readStored('goldenhour.avatar') ?? 'Male_Adult_01';
   const entry = catalog.avatars.find(a => a.id === wanted) ?? catalog.avatars[0]!;
-  const avatar = await loadAvatar(entry, catalog);
+  let avatar = await loadAvatar(entry, catalog);
   scene.add(avatar.root);
   const colliders: Collider[] = [
     ...spots.map(t => ({ x: t.x, z: t.z, r: t.preset.startsWith('Bush') ? 0.7 : 0.22 + t.height * 0.018 })),
@@ -191,7 +192,48 @@ async function start(): Promise<void> {
     await nextFrame();
   }
   loading.done();
-  showHint();
+
+  // Choosing a character: on the first visit, and with C at any time.
+  let swapping = 0;
+  let hintShown = false;
+  const picker = createCharacterPicker({
+    catalog,
+    current: () => avatar.entry.id,
+    canClose: () => true,
+    onPick: async next => {
+      if (next.id === avatar.entry.id) return;
+      const ticket = ++swapping;
+      const replacement = await loadAvatar(next, catalog);
+      if (ticket !== swapping) {
+        replacement.dispose();
+        return;
+      }
+      const old = avatar;
+      replacement.root.position.copy(old.root.position);
+      replacement.root.rotation.copy(old.root.rotation);
+      scene.add(replacement.root);
+      scene.remove(old.root);
+      old.dispose();
+      avatar = replacement;
+      player.setAvatar(avatar);
+      player.setPortrait(true);
+      writeStored('goldenhour.avatar', next.id);
+    },
+    onOpenChange: open => {
+      player.setEnabled(!open);
+      player.setPortrait(open);
+      if (!open) {
+        writeStored('goldenhour.avatar', avatar.entry.id);
+        if (!hintShown) showHint();
+        hintShown = true;
+      }
+    },
+  });
+  if (!walk && !params.has('avatar') && !readStored('goldenhour.avatar')) picker.open();
+  else {
+    showHint();
+    hintShown = true;
+  }
 
   const applySettings = (next: GraphicsSettings) => {
     settings = next;
@@ -232,7 +274,15 @@ async function start(): Promise<void> {
   };
   requestAnimationFrame(frame);
 
-  (window as unknown as { goldenhour: unknown }).goldenhour = { ready: true, renderer, scene, camera, avatar };
+  (window as unknown as { goldenhour: unknown }).goldenhour = { ready: true, renderer, scene, camera, get avatar() { return avatar; } };
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private windows may refuse storage; the choice then lasts for this visit only.
+  }
 }
 
 function readStored(key: string): string | null {
@@ -247,7 +297,7 @@ function showHint(): void {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.innerHTML =
-    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · przytrzymaj mysz, żeby się rozejrzeć · <kbd>Shift</kbd> bieg · <kbd>Ctrl</kbd> spacer · <kbd>V</kbd> widok z oczu · kółko myszy: odległość · <kbd>1</kbd>–<kbd>4</kbd> jakość grafiki';
+    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · <kbd>C</kbd> postać · przytrzymaj mysz, żeby się rozejrzeć · <kbd>Shift</kbd> bieg · <kbd>Ctrl</kbd> spacer · <kbd>V</kbd> widok z oczu · kółko myszy: odległość · <kbd>1</kbd>–<kbd>4</kbd> jakość grafiki';
   document.body.append(hint);
   window.setTimeout(() => (hint.dataset.hidden = ''), 9000);
   window.setTimeout(() => hint.remove(), 11000);

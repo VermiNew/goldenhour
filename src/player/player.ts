@@ -29,6 +29,10 @@ export interface Player {
   /** Camera distance in third person, metres. */
   setDistance(metres: number): void;
   setAvatar(avatar: Avatar): void;
+  /** Keys and mouse do nothing while a menu is open. */
+  setEnabled(enabled: boolean): void;
+  /** The camera glides round to face the character (for choosing a character), and back. */
+  setPortrait(on: boolean): void;
   readonly firstPerson: boolean;
   dispose(): void;
 }
@@ -57,10 +61,13 @@ export function createPlayer(
   const keys = new Set<string>();
   let dragging = false;
   let capsLock = false;
+  let enabled = true;
+  let portrait = false;
+  let portraitT = 0;
 
   const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'];
   const keydown = (e: KeyboardEvent) => {
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLInputElement || !enabled) return;
     capsLock = e.getModifierState?.('CapsLock') ?? false;
     if (MOVE_KEYS.includes(e.code)) {
       keys.add(e.code);
@@ -89,10 +96,11 @@ export function createPlayer(
     if (element.hasPointerCapture(e.pointerId)) element.releasePointerCapture(e.pointerId);
   };
   const pointermove = (e: PointerEvent) => {
+    if (!enabled) return;
     if (dragging || document.pointerLockElement === element) look(e.movementX, e.movementY);
   };
   const wheel = (e: WheelEvent) => {
-    if (firstPerson) return;
+    if (firstPerson || !enabled) return;
     distance = THREE.MathUtils.clamp(distance * Math.exp(e.deltaY * 0.001), 1.2, 7);
     e.preventDefault();
   };
@@ -112,6 +120,9 @@ export function createPlayer(
   const smoothTarget = new THREE.Vector3();
   const offset = new THREE.Vector3();
   const eye = new THREE.Vector3();
+  const portraitEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const portraitQuat = new THREE.Quaternion();
+  const portraitPos = new THREE.Vector3();
   const limit = TERRAIN_SIZE / 2 - 60;
 
   const collide = (p: THREE.Vector3) => {
@@ -134,7 +145,7 @@ export function createPlayer(
   const placeCamera = (dt: number) => {
     euler.set(pitch, yaw, 0);
     camera.quaternion.setFromEuler(euler);
-    if (firstPerson) {
+    if (firstPerson && portraitT <= 0.001) {
       current.head.getWorldPosition(eye);
       // Slightly in front of the head bone, at eye level.
       eye.x += Math.sin(facing) * 0.09;
@@ -149,6 +160,16 @@ export function createPlayer(
     else smoothTarget.lerp(target, 1 - Math.exp(-dt * 12));
     offset.set(0, 0, distance).applyQuaternion(camera.quaternion);
     camera.position.copy(smoothTarget).add(offset);
+    if (portraitT > 0.001) {
+      // In front of the character, a little to its side, so it stands left of the menu.
+      const e = portraitT * portraitT * (3 - 2 * portraitT);
+      portraitEuler.set(-0.06, facing, 0);
+      portraitQuat.setFromEuler(portraitEuler);
+      portraitPos.set(0.62, 1.05, 0).applyQuaternion(portraitQuat).add(position);
+      portraitPos.add(offset.set(0, 0, 2.7).applyQuaternion(portraitQuat));
+      camera.position.lerp(portraitPos, e);
+      camera.quaternion.slerp(portraitQuat, e);
+    }
     const ground = heightAt(camera.position.x, camera.position.z) + 0.35;
     if (camera.position.y < ground) camera.position.y = ground;
   };
@@ -158,6 +179,8 @@ export function createPlayer(
       return firstPerson;
     },
     update(dt) {
+      portraitT = THREE.MathUtils.clamp(portraitT + (portrait ? dt : -dt) / 0.7, 0, 1);
+      if (!enabled) keys.clear();
       forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
       right.set(Math.cos(yaw), 0, -Math.sin(yaw));
       wish.set(0, 0, 0);
@@ -216,6 +239,18 @@ export function createPlayer(
       current.update(0);
       current.root.updateMatrixWorld(true);
       placeCamera(0);
+    },
+    setEnabled(on) {
+      enabled = on;
+      if (!on) {
+        keys.clear();
+        dragging = false;
+      }
+    },
+    setPortrait(on) {
+      portrait = on;
+      // The face must be there to be seen.
+      current.setHeadVisible(on || !firstPerson);
     },
     setDistance(metres) {
       distance = THREE.MathUtils.clamp(metres, 0.8, 7);

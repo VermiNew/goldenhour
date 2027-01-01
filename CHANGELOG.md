@@ -35,6 +35,8 @@ All notable changes to Goldenhour are written here. The format follows
   the eyes, `Shift` runs, `Ctrl` strolls. Steps are blended by real speed with the feet in step; the
   character eases into walking and turns towards where it goes. Trees, lampposts and the pond block
   the way.
+- Character picker ("Wybierz postać"): opens on the first visit and with `C`; the camera turns to
+  face your character and each choice appears in the garden at once.
 - Faces come alive: blinking (sometimes twice), small eye movements, head and eyes turning towards
   someone to look at.
 
