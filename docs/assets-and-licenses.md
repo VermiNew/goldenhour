@@ -113,7 +113,7 @@ BSD-3-Clause, a build tool only: nothing of it ships).
 | `Male_Adult_12` | character | Kurtka dżinsowa | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_12) | MIT |
 | `Male_Adult_16` | character | Niebieska koszulka | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_16) | MIT |
 | `Male_Adult_17` | character | Sportowa bluza | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_17) | MIT |
-| `animations-f`, `animations-m` | movements | idle, idle_look, walk_slow, walk, run, sit_down, sit, stand_up, wave, talk, clap | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations) | MIT |
+| `animations-f`, `animations-m` | movements | idle, idle_look, walk_slow, walk, run, sit_down, sit, stand_up, wave, talk, clap, idle_2, idle_3, fidget_stretch, fidget_look, fidget_hair, fidget_scratch, sit_relaxed, sit_look, sit_hair, cheer, invite_sit | Microsoft Rocketbox | [GitHub](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations) | MIT |
 <!-- avatars:end -->
 
 ## Planned (checked, not in the repository yet)

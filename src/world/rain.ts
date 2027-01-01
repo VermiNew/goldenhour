@@ -11,6 +11,8 @@ export interface Rain {
   mesh: THREE.Mesh;
   /** 0 dry … 1 steady rain. */
   setAmount(amount: number): void;
+  /** How many drops to draw (up to the number it was made with). */
+  setCount(count: number): void;
   update(time: number, camera: THREE.Camera, skyLight: THREE.Color): void;
 }
 
@@ -86,6 +88,9 @@ export function createRain(count: number): Rain {
 
   return {
     mesh,
+    setCount(n) {
+      geometry.instanceCount = Math.max(0, Math.min(count, Math.round(n)));
+    },
     setAmount(amount) {
       uniforms.uAmount.value = amount;
       mesh.visible = amount > 0.01;

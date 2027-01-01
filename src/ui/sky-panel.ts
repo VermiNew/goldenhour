@@ -64,7 +64,8 @@ export function createSkyPanel(options: SkyPanelOptions): SkyPanel {
       <input type="checkbox" class="switch__input">
       <span class="switch__track" aria-hidden="true"><span class="switch__knob"></span></span>
       <span class="switch__label">Czas płynie <span class="switch__hint">(godzina w dwie minuty)</span></span>
-    </label>`;
+    </label>
+    <div class="skypanel__foot"><button type="button" class="button skypanel__close">Zamknij</button></div>`;
   document.body.append(root);
 
   const clockOut = root.querySelector<HTMLOutputElement>('.skypanel__clock')!;
@@ -108,6 +109,7 @@ export function createSkyPanel(options: SkyPanelOptions): SkyPanel {
     dragging = false;
   });
   flow.addEventListener('change', () => options.onFlowing(flow.checked));
+  root.querySelector('.skypanel__close')!.addEventListener('click', () => panel.close());
 
   const refresh = (hour = options.hour()) => {
     if (!dragging) slider.value = String(Math.round(hour * 4) / 4);
@@ -136,6 +138,7 @@ export function createSkyPanel(options: SkyPanelOptions): SkyPanel {
       root.hidden = false;
       requestAnimationFrame(() => root.setAttribute('data-shown', ''));
       options.onOpenChange(true);
+      slider.focus();
     },
     close() {
       if (!isOpen) return;

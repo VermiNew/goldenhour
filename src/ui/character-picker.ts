@@ -217,6 +217,8 @@ export function createCharacterPicker(options: PickerOptions): CharacterPicker {
     close() {
       if (!isOpen) return;
       isOpen = false;
+      // Focus must not stay inside a closed overlay: its key handler would swallow the game's keys.
+      if (root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
       root.removeAttribute('data-shown');
       window.setTimeout(() => {
         if (!isOpen) root.hidden = true;

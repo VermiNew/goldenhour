@@ -24,9 +24,12 @@ import { createWalkCamera } from './camera/walk-camera.ts';
 import { createPlayer, type Collider, type Prompt } from './player/player.ts';
 import { Progress } from './core/progress.ts';
 import { createPipeline, createRenderer } from './render/pipeline.ts';
-import { PRESET_LABELS, PRESETS, loadGraphics, presetSettings, saveGraphics, type GraphicsSettings, type PresetName } from './settings/graphics.ts';
+import { PRESETS, loadGraphics, presetSettings, saveGraphics, type GraphicsSettings, type PresetName } from './settings/graphics.ts';
 import { createCharacterPicker } from './ui/character-picker.ts';
 import { createSkyPanel, type WeatherName } from './ui/sky-panel.ts';
+import { createControlsScreen, createFpsCounter, createGestureMenu, createPauseMenu, createStartScreen } from './ui/menus.ts';
+import { createSettingsScreen } from './ui/settings-screen.ts';
+import { loadControls, loadInterface, saveControls, saveInterface, type InterfaceSettings } from './settings/preferences.ts';
 import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
@@ -37,7 +40,7 @@ import { createRain } from './world/rain.ts';
 import { createLife } from './world/life.ts';
 import { DEFAULT_TIME, createSky, type Weather } from './world/sky.ts';
 import { createSunlight } from './world/sunlight.ts';
-import { buildMasks, createTerrain } from './world/terrain.ts';
+import { buildMasks, createTerrain, heightAt } from './world/terrain.ts';
 import { createTrees } from './world/trees.ts';
 import { createWater } from './world/water.ts';
 
@@ -142,12 +145,14 @@ async function start(): Promise<void> {
   const life = createLife();
   scene.add(life.group);
 
-  const rain = createRain(settings.rainDrops);
+  const rain = createRain(9000);
+  rain.setCount(settings.rainDrops);
   scene.add(rain.mesh);
   let wetness = sky.weather.rain;
   const rainLight = new THREE.Color();
 
-  const dust = createDust(Math.max(1, settings.dust), sky.skySunDirection, sunRadiance);
+  const dust = createDust(800, sky.skySunDirection, sunRadiance);
+  dust.setCount(settings.dust);
   dust.points.visible = settings.dust > 0;
   scene.add(dust.points);
 
@@ -192,6 +197,16 @@ async function start(): Promise<void> {
   syncResolution();
   // Count draw calls and triangles for the whole frame, not only the last post-processing pass.
   renderer.info.autoReset = false;
+  // Start-screen camera (see updateWorld).
+  let cinematic = 1;
+  let cinematicTarget = 1;
+  let cinematicAngle = 0.6;
+  const cinePos = new THREE.Vector3();
+  const cineTarget = new THREE.Vector3();
+  const cineMatrix = new THREE.Matrix4();
+  const cineQuat = new THREE.Quaternion();
+  /** Set once the menus exist: what to do when the character picker closes. */
+  let pickerClosed = () => undefined as void;
   /** Small per-frame jobs added later in start-up (time flowing). */
   const tickers: ((dt: number) => void)[] = [];
   const free = params.has('free') || (params.has('shot') && !params.has('player'));
@@ -223,6 +238,20 @@ async function start(): Promise<void> {
       avatar.setSpeed(forcedSpeed);
       avatar.update(dt);
     } else player.update(dt);
+    // Start screen: the camera drifts slowly round the garden; entering glides it down behind you.
+    cinematic += (cinematicTarget - cinematic) * (1 - Math.exp(-dt * 1.4));
+    if (cinematic > 0.002 && !walk) {
+      cinematicAngle += dt * 0.025;
+      const a = cinematicAngle;
+      cinePos.set(4 + Math.cos(a) * 30, 0, 2 + Math.sin(a) * 30);
+      cinePos.y = heightAt(cinePos.x, cinePos.z) + 7.5;
+      cineTarget.set(2, 2.5, -4);
+      cineMatrix.lookAt(cinePos, cineTarget, THREE.Object3D.DEFAULT_UP);
+      cineQuat.setFromRotationMatrix(cineMatrix);
+      const e = cinematic * cinematic * (3 - 2 * cinematic);
+      camera.position.lerp(cinePos, e);
+      camera.quaternion.slerp(cineQuat, e);
+    }
     const sunDistance = camera.far * 0.85;
     sunSource.position.copy(camera.position).addScaledVector(sky.skySunDirection, sunDistance);
     sunSource.scale.setScalar(sunDistance * 0.05);
@@ -299,12 +328,11 @@ async function start(): Promise<void> {
       writeStored('goldenhour.clothes', JSON.stringify(all));
     },
     onOpenChange: open => {
-      player.setEnabled(!open);
+      player.setEnabled(!open && playing);
       player.setPortrait(open);
       if (!open) {
         writeStored('goldenhour.avatar', avatar.entry.id);
-        if (!hintShown) showHint();
-        hintShown = true;
+        pickerClosed();
       }
     },
   });
@@ -343,12 +371,6 @@ async function start(): Promise<void> {
     }
   });
 
-  if (!walk && !params.has('avatar') && !readStored('goldenhour.avatar')) picker.open();
-  else {
-    showHint();
-    hintShown = true;
-  }
-
   const applySettings = (next: GraphicsSettings) => {
     settings = next;
     saveGraphics(settings);
@@ -358,19 +380,167 @@ async function start(): Promise<void> {
     terrain.uniforms.grassRadius.value = settings.grassRadius;
     fog.density = fogDensity(settings.viewDistance);
     camera.far = settings.viewDistance * 1.6;
+    camera.fov = settings.fov;
     camera.updateProjectionMatrix();
-    dust.points.visible = settings.dust > 0;
+    dust.setCount(settings.dust);
+    rain.setCount(settings.rainDrops);
     props.setDetail(settings.detailDistance);
     treeSet.setDetail(settings.detailDistance);
     syncResolution();
-    showQuality(PRESET_LABELS[settings.preset as PresetName] ?? 'Własne');
+  };
+
+  // ---------------------------------------------------------------- Menus
+
+  let controls = loadControls();
+  player.setControls(controls);
+  let ui: InterfaceSettings = loadInterface();
+  const fps = createFpsCounter();
+  const applyInterface = (next: InterfaceSettings) => {
+    ui = next;
+    document.documentElement.style.setProperty('--ui-scale', String(ui.scale));
+    document.documentElement.toggleAttribute('data-reduced-motion', ui.reducedMotion);
+    fps.setVisible(ui.fps);
+  };
+  applyInterface(ui);
+
+  /** In the garden (playing) or on the start screen. */
+  let playing = false;
+  let returnTo: 'start' | 'pause' | null = null;
+  const anyModal = () => start.isOpen || pause.isOpen || settingsScreen.isOpen || controlsScreen.isOpen || picker.isOpen;
+  const syncInput = () => player.setEnabled(playing && !anyModal());
+
+  const enterGarden = () => {
+    start.close();
+    playing = true;
+    cinematicTarget = 0;
+    // First visit: choose who you are, then walk in.
+    if (!readStored('goldenhour.avatar') && !params.has('avatar')) picker.open();
+    else if (ui.hints && !hintShown) {
+      showHint();
+      hintShown = true;
+    }
+    syncInput();
+  };
+  const openFrom = (from: 'start' | 'pause', open: () => void) => {
+    returnTo = from;
+    (from === 'start' ? start : pause).close();
+    open();
+    syncInput();
+  };
+  const backFromSubscreen = () => {
+    const to = returnTo;
+    returnTo = null;
+    if (to === 'start') start.open();
+    else if (to === 'pause') pause.open();
+    syncInput();
+  };
+
+  const start = createStartScreen(
+    {
+      enter: enterGarden,
+      character: () => {
+        start.close();
+        cinematicTarget = 0;
+        returnTo = 'start';
+        picker.open();
+      },
+      sky: () => skyPanel.open(),
+      settings: () => openFrom('start', () => settingsScreen.open()),
+      controls: () => openFrom('start', () => controlsScreen.open()),
+    },
+    `wersja ${__APP_VERSION__}`,
+  );
+  const pause = createPauseMenu({
+    resume: () => {
+      pause.close();
+      syncInput();
+    },
+    character: () => {
+      pause.close();
+      picker.open();
+    },
+    sky: () => {
+      pause.close();
+      skyPanel.open();
+      syncInput();
+    },
+    settings: () => openFrom('pause', () => settingsScreen.open()),
+    controls: () => openFrom('pause', () => controlsScreen.open()),
+    mainMenu: () => {
+      pause.close();
+      playing = false;
+      cinematicTarget = 1;
+      start.open();
+      syncInput();
+    },
+  });
+  const settingsScreen = createSettingsScreen({
+    graphics: () => settings,
+    onGraphics: applySettings,
+    controls: () => controls,
+    onControls: next => {
+      controls = next;
+      saveControls(controls);
+      player.setControls(controls);
+    },
+    interface: () => ui,
+    onInterface: next => {
+      applyInterface(next);
+      saveInterface(next);
+    },
+    onClose: backFromSubscreen,
+  });
+  const controlsScreen = createControlsScreen(() => {
+    controlsScreen.close();
+    backFromSubscreen();
+  });
+  const gestureMenu = createGestureMenu(
+    g => avatar.gesture(g),
+    () => {
+      gestureMenu.close();
+      syncInput();
+    },
+  );
+  // The picker was made before the menus: when it closes, go back where it was opened from.
+  pickerClosed = () => {
+    if (returnTo === 'start') {
+      returnTo = null;
+      cinematicTarget = 1;
+      start.open();
+    } else if (playing && ui.hints && !hintShown) {
+      showHint();
+      hintShown = true;
+    }
+    syncInput();
   };
 
   window.addEventListener('keydown', e => {
-    const presets: PresetName[] = ['low', 'medium', 'high', 'ultra'];
-    const index = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
-    if (index >= 0) applySettings(presetSettings(presets[index]!));
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.code === 'Escape') {
+      if (gestureMenu.isOpen) gestureMenu.close();
+      else if (skyPanel.isOpen) skyPanel.close();
+      else if (playing && !anyModal()) {
+        pause.open();
+        syncInput();
+      }
+      e.preventDefault();
+    } else if (e.code === 'KeyG' && !e.repeat && playing && !anyModal()) {
+      if (gestureMenu.isOpen) gestureMenu.close();
+      else gestureMenu.open();
+    }
   });
+
+  // Tests and screenshots go straight into the garden; everyone else starts at the start screen.
+  if (walk || params.has('player') || params.has('play')) {
+    playing = true;
+    cinematicTarget = 0;
+    cinematic = 0;
+    syncInput();
+  } else {
+    start.open();
+    syncInput();
+  }
+
   window.addEventListener('resize', () => {
     pipeline.resize();
     syncResolution();
@@ -384,6 +554,7 @@ async function start(): Promise<void> {
     renderer.info.reset();
     updateWorld(dt);
     pipeline.render(dt);
+    fps.frame(dt);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -425,25 +596,10 @@ function showHint(): void {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.innerHTML =
-    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · <kbd>C</kbd> postać · <kbd>T</kbd> pora dnia i pogoda · przytrzymaj mysz, żeby się rozejrzeć · <kbd>Shift</kbd> bieg · <kbd>Ctrl</kbd> spacer · <kbd>Q</kbd> pomachaj · <kbd>V</kbd> widok z oczu · kółko myszy: odległość · <kbd>1</kbd>–<kbd>4</kbd> jakość grafiki';
+    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · mysz: rozglądanie · <kbd>E</kbd> usiądź · <kbd>Q</kbd> pomachaj · <kbd>G</kbd> gesty · <kbd>C</kbd> postać · <kbd>T</kbd> pora dnia · <kbd>Esc</kbd> menu';
   document.body.append(hint);
   window.setTimeout(() => (hint.dataset.hidden = ''), 9000);
   window.setTimeout(() => hint.remove(), 11000);
-}
-
-let qualityTimer = 0;
-function showQuality(label: string): void {
-  let el = document.querySelector<HTMLElement>('.quality');
-  if (!el) {
-    el = document.createElement('div');
-    el.className = 'quality';
-    el.setAttribute('role', 'status');
-    document.body.append(el);
-  }
-  el.textContent = `Jakość grafiki: ${label}`;
-  el.dataset.shown = '';
-  window.clearTimeout(qualityTimer);
-  qualityTimer = window.setTimeout(() => el && delete el.dataset.shown, 2200);
 }
 
 start().catch(err => {

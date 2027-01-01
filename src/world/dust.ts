@@ -9,6 +9,8 @@ import { rng } from './noise.ts';
 
 export interface Dust {
   points: THREE.Points;
+  /** How many specks to draw (up to the number it was made with); 0 hides them. */
+  setCount(count: number): void;
   update(time: number, camera: THREE.Camera): void;
 }
 
@@ -88,6 +90,9 @@ export function createDust(count: number, sunDirection: THREE.Vector3, sunColor:
 
   return {
     points,
+    setCount(n) {
+      geometry.setDrawRange(0, Math.max(0, Math.min(count, Math.round(n))));
+    },
     update(time, camera) {
       uniforms.uTime.value = time;
       uniforms.uCamera.value.copy(camera.position);

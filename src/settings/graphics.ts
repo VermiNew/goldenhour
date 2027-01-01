@@ -8,6 +8,8 @@ export type PresetName = 'low' | 'medium' | 'high' | 'ultra';
 
 export interface GraphicsSettings {
   preset: PresetName | 'custom';
+  /** The preset a custom setup started from: its values are the defaults the ↺ buttons go back to. */
+  base: PresetName;
   /** Fraction of the window's pixels the scene is drawn at (before the device pixel ratio cap). */
   renderScale: number;
   /** Highest device pixel ratio used, so 4K laptop screens do not draw 4× the pixels. */
@@ -44,7 +46,7 @@ export interface GraphicsSettings {
   fov: number;
 }
 
-export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov' | 'bloom'>> = {
+export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base' | 'fov' | 'bloom'>> = {
   low: {
     renderScale: 0.75,
     maxPixelRatio: 1,
@@ -127,7 +129,7 @@ export const DEFAULT_BLOOM = 0.3;
 export const DEFAULT_FOV = 60;
 
 export function presetSettings(name: PresetName): GraphicsSettings {
-  return { ...PRESETS[name], preset: name, bloom: DEFAULT_BLOOM, fov: DEFAULT_FOV };
+  return { ...PRESETS[name], preset: name, base: name, bloom: DEFAULT_BLOOM, fov: DEFAULT_FOV };
 }
 
 const STORAGE_KEY = 'goldenhour.graphics';
@@ -137,8 +139,8 @@ export function loadGraphics(fallback: PresetName): GraphicsSettings {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const saved = JSON.parse(raw) as Partial<GraphicsSettings>;
-      const base = presetSettings(saved.preset && saved.preset !== 'custom' ? saved.preset : fallback);
-      return { ...base, ...saved };
+      const start = saved.preset && saved.preset !== 'custom' ? saved.preset : (saved.base ?? fallback);
+      return { ...presetSettings(start), ...saved };
     }
   } catch {
     // Storage can be unavailable (private mode) or hold something unreadable: use the preset.
@@ -160,3 +162,6 @@ export const PRESET_LABELS: Record<PresetName, string> = {
   high: 'Wysokie',
   ultra: 'Ultra',
 };
+
+/** Settings that only take effect the next time the garden loads (they rebuild big things). */
+export const NEEDS_RELOAD: (keyof GraphicsSettings)[] = ['forestTrees', 'groundTextureSize', 'anisotropy'];
