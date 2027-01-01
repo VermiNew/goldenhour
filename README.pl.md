@@ -4,7 +4,7 @@ Spokojny ogród 3D do spotkań z ludźmi, za którymi tęsknisz. Spacer razem, �
 
 > **English version:** [README.md](README.md)
 
-> **Stan:** wczesny etap. Ogród i postacie już są; następna jest wspólna gra.
+> **Stan:** wczesny etap. Ogród, postacie, pory dnia, pogoda i menu już są; następna jest wspólna gra.
 
 ## Czym ma być
 

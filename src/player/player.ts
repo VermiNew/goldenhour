@@ -191,6 +191,33 @@ export function createPlayer(
     p.z = THREE.MathUtils.clamp(p.z, -limit, limit);
   };
 
+  let shownDistance = distance;
+  const rayDir = new THREE.Vector3();
+  /** How far the camera can be from `from` along its backward direction before a trunk is in the way. */
+  const clearDistance = (from: THREE.Vector3, rotation: THREE.Quaternion, max: number) => {
+    rayDir.set(0, 0, 1).applyQuaternion(rotation);
+    const dx = rayDir.x;
+    const dz = rayDir.z;
+    const flat = Math.hypot(dx, dz);
+    if (flat < 1e-4) return max;
+    let best = max;
+    for (const c of colliders) {
+      // Only trunks near the line matter; the circle is widened so the lens keeps clear of the bark.
+      const r = c.r + 0.25;
+      const ox = from.x - c.x;
+      const oz = from.z - c.z;
+      if (Math.abs(ox) > max + r + 1 || Math.abs(oz) > max + r + 1) continue;
+      const a = dx * dx + dz * dz;
+      const b = 2 * (ox * dx + oz * dz);
+      const cc = ox * ox + oz * oz - r * r;
+      const disc = b * b - 4 * a * cc;
+      if (disc < 0) continue;
+      const t = (-b - Math.sqrt(disc)) / (2 * a);
+      if (t > 0.05 && t < best) best = t;
+    }
+    return Math.max(0.6, best - 0.05);
+  };
+
   const placeCamera = (dt: number) => {
     euler.set(pitch, yaw, 0);
     camera.quaternion.setFromEuler(euler);
@@ -204,10 +231,16 @@ export function createPlayer(
       return;
     }
     // Over the shoulder: the target follows the character softly, so steps do not shake the view.
+    // (Height from the character itself: on the hill the ground is metres above zero.)
+    const standY = current.root.position.y;
     target.set(SHOULDER.x, SHOULDER.y, SHOULDER.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(position);
+    target.y += standY;
     if (dt <= 0) smoothTarget.copy(target);
     else smoothTarget.lerp(target, 1 - Math.exp(-dt * 12));
-    offset.set(0, 0, distance).applyQuaternion(camera.quaternion);
+    // A tree trunk between the character and the camera pulls the camera in (at once), and it eases back out.
+    const wanted = Math.min(distance, clearDistance(smoothTarget, camera.quaternion, distance));
+    shownDistance = wanted < shownDistance || dt <= 0 ? wanted : shownDistance + (wanted - shownDistance) * (1 - Math.exp(-dt * 3));
+    offset.set(0, 0, shownDistance).applyQuaternion(camera.quaternion);
     camera.position.copy(smoothTarget).add(offset);
     if (portraitT > 0.001) {
       // In front of the character, a little to its side, so it stands left of the menu.
@@ -215,6 +248,7 @@ export function createPlayer(
       portraitEuler.set(-0.06, facing, 0);
       portraitQuat.setFromEuler(portraitEuler);
       portraitPos.set(0.62, 1.05, 0).applyQuaternion(portraitQuat).add(position);
+      portraitPos.y += standY;
       portraitPos.add(offset.set(0, 0, 2.7).applyQuaternion(portraitQuat));
       camera.position.lerp(portraitPos, e);
       camera.quaternion.slerp(portraitQuat, e);

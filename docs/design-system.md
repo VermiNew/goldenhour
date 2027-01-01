@@ -61,6 +61,14 @@ The scene provides the colour; the interface stays warm and neutral.
 - **Character picker:** a panel on the right, the live character on the left. Cards: the
   character's picture and a two-word description of their clothes; the chosen one has a 2 px
   honey inset ring.
+- **Start screen:** a solid dark column on the left (72% ink) over the live garden, the title in
+  honey-2 at 64 px, one honey button (Wejdź do ogrodu), the rest ink. The camera drifts slowly in the
+  scene behind it.
+- **Esc menu, Ustawienia, Sterowanie:** centred panels over a 45% ink veil. Settings rows: label (and a
+  dim hint), the control, a ↺ that appears only when the value differs from the default. Choices with
+  up to five options are chips (never a dropdown); numbers are sliders with the value in mono.
+- **Closed overlays are `hidden`**, and `[hidden]` always means `display: none`: an invisible panel
+  must never catch clicks or keys. Focus leaves an overlay when it closes.
 - **Every setting row** has a ↺ reset that shows only when the value differs from
   its default.
 - **Voice panel:** left edge, vertically centred. One row per person: portrait

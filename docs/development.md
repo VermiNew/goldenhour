@@ -65,6 +65,8 @@ relative to the garment's average. To check a mask, overlay it on the body textu
 ## Looking at the garden
 
 - `?preset=low|medium|high|ultra` picks a graphics preset for the visit; `1`–`4` switch it live.
+- Without parameters the game opens on the start screen; `?play` (or `?player`, `?shot`) goes straight
+  into the garden.
 - `?hour=<0–24>` and `?weather=clear|cloudy|rain|fog` set the time of day and the weather.
 - `?avatar=<id>` plays that character; `?free` flies a free camera instead (the default with `?shot`
   unless `?player` is given); `?view=front&distance=1` puts the camera in front of the character,

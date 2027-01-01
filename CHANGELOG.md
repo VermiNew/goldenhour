@@ -54,11 +54,19 @@ All notable changes to Goldenhour are written here. The format follows
   "Czas płynie" (an hour of the garden in two minutes). Choices glide in over a few seconds.
 - Life: fireflies blink over the grass and in the grove after dusk; butterflies (whites, brimstones,
   peacocks) flutter over the flowerbeds by day. Both hide in the rain.
+- Start screen over the live garden, an Esc menu, and Ustawienia with every graphics option (each with a
+  reset to its default), mouse and camera controls, and interface options (menu size, key hints, frame
+  counter, less motion). A Sterowanie screen lists every key.
+- More life in the characters: three ways of standing, small fidgets after standing or sitting still for a
+  while, gestures on the upper body (`G`: wave, clap, cheer, invite to sit), stepping while turning on the
+  spot, and legs that bend to keep the feet on the hill's slopes.
 - Faces come alive: blinking (sometimes twice), small eye movements, head and eyes turning towards
   someone to look at.
 
 ### Changed
 
+- The third-person camera follows the character up the hill (it used to aim at the ground's zero
+  level) and moves in front of tree trunks instead of through them.
 - Lamps are real 3.9 m cast-iron lampposts (Poly Haven `street_lamp_01`); the old model was a wall lamp
   without a pole, so it stood at knee height.
 - Benches are now the two-seat bench from the bench kit, without the stool and loose parts beside it.
