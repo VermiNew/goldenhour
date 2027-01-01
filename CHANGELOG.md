@@ -28,6 +28,15 @@ All notable changes to Goldenhour are written here. The format follows
   the hill, the pond mirroring the trees and sky (Wysokie and Ultra), glowing lantern glass, dust and pollen
   lighting up against the sun.
 - Every model in a near and a far version, swapped per placement, with small plants hidden in the distance.
+- Characters: 24 everyday people from Microsoft Rocketbox (MIT), built by `npm run avatars` with
+  their motion-captured movements (standing, strolling, walking, jogging, sitting down, sitting,
+  standing up, waving, talking, clapping).
+- Playing as a character: third-person camera over the shoulder (wheel zooms), `V` for the view from
+  the eyes, `Shift` runs, `Ctrl` strolls. Steps are blended by real speed with the feet in step; the
+  character eases into walking and turns towards where it goes. Trees, lampposts and the pond block
+  the way.
+- Faces come alive: blinking (sometimes twice), small eye movements, head and eyes turning towards
+  someone to look at.
 
 ### Changed
 

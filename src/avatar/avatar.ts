@@ -1,0 +1,413 @@
+/*
+  A player's character: a Rocketbox person (see tools/avatars/build.mjs) with
+  motion-captured movements.
+
+  Walking is a blend of four recordings (standing, strolling, walking, jogging),
+  chosen by how fast the character really moves. All walking recordings are
+  played at one shared step phase: the left foot is forward in all of them at
+  the same moment, and the phase advances by the distance actually covered, so
+  the feet stay planted on the ground instead of sliding.
+
+  Only bone rotations are taken from the recordings (plus the height of the
+  hips): every character keeps its own proportions, whoever was recorded.
+*/
+import * as THREE from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+export interface ClipInfo {
+  loop: boolean;
+  /** Metres per second the recording moves forward (0 for movements on the spot). */
+  speed: number;
+  duration: number;
+}
+
+export interface CatalogEntry {
+  id: string;
+  sex: 'f' | 'm';
+  label: string;
+  model: string;
+  picture: string;
+}
+
+export interface Catalog {
+  avatars: CatalogEntry[];
+  animations: Record<'f' | 'm', string>;
+  clips: Record<'f' | 'm', Record<string, ClipInfo>>;
+}
+
+const BASE = '/assets/avatars/';
+
+export async function loadCatalog(): Promise<Catalog> {
+  const res = await fetch(`${BASE}catalog.json`);
+  if (!res.ok) throw new Error(`catalog.json: ${res.status}`);
+  return (await res.json()) as Catalog;
+}
+
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+const gltfCache = new Map<string, Promise<GLTF>>();
+const loadGltf = (url: string) => {
+  let p = gltfCache.get(url);
+  if (!p) {
+    p = loader.loadAsync(url);
+    gltfCache.set(url, p);
+  }
+  return p;
+};
+
+/** Gaits from slowest to fastest; the blend moves between neighbours. */
+const GAITS = ['walk_slow', 'walk', 'run'] as const;
+
+export interface Avatar {
+  entry: CatalogEntry;
+  /** Place and turn this; the character stands on its origin and faces +z. */
+  root: THREE.Group;
+  /** The head bone: for the first-person camera and for looking at people. */
+  head: THREE.Object3D;
+  /** Height of the eyes above the feet, standing. */
+  eyeHeight: number;
+  /** Sets how fast the character is moving over the ground, m/s. */
+  setSpeed(speed: number): void;
+  /** Hides the head (and hair) for the first-person view; its shadow stays. */
+  setHeadVisible(visible: boolean): void;
+  /** Someone or something to look at (head and eyes turn, within natural limits); null looks ahead. */
+  lookAt(target: THREE.Vector3 | null): void;
+  /** Keeps the eyes closed (tests); normally the character blinks by itself. */
+  holdEyesClosed(closed: boolean): void;
+  update(dt: number): void;
+  dispose(): void;
+}
+
+export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise<Avatar> {
+  const [model, moves] = await Promise.all([loadGltf(`${BASE}${entry.model}`), loadGltf(`${BASE}${catalog.animations[entry.sex]}`)]);
+  const info = catalog.clips[entry.sex];
+
+  const body = cloneSkinned(model.scene) as THREE.Group;
+  body.traverse(o => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    // Skinned meshes move far from their bind-pose bounds; the character is always near the camera anyway.
+    mesh.frustumCulled = false;
+    const material = (mesh.material as THREE.MeshStandardMaterial).clone();
+    if (material.alphaTest > 0) {
+      // Hair and eyelashes.
+      material.alphaTest = 0.45;
+      material.side = THREE.DoubleSide;
+    }
+    material.envMapIntensity = 0.85;
+    mesh.material = material;
+  });
+
+  const root = new THREE.Group();
+  root.name = `Avatar ${entry.id}`;
+  root.add(body);
+
+  const bone = (name: string) => {
+    const found = body.getObjectByName(name.replace(/ /g, '_')) ?? body.getObjectByName(name);
+    if (!found) throw new Error(`${entry.id}: bone ${name} not found`);
+    return found;
+  };
+  const hips = bone('Bip01');
+  const head = bone('Bip01 Head');
+  const leftFoot = bone('Bip01 L Foot');
+  const rightFoot = bone('Bip01 R Foot');
+
+  // Recordings keep the recorded person's hip height; scale it to this character's legs.
+  const restHipY = hips.position.y;
+  const mixer = new THREE.AnimationMixer(body);
+  const actions = new Map<string, THREE.AnimationAction>();
+  for (const source of moves.animations) {
+    const recordedHipY = firstHipY(source);
+    const tracks: THREE.KeyframeTrack[] = [];
+    for (const track of source.tracks) {
+      const [node, property] = splitTrack(track.name);
+      if (property === 'position') {
+        if (node !== 'Bip01') continue;
+        const scaled = track.clone();
+        const ratio = recordedHipY > 0 ? restHipY / recordedHipY : 1;
+        for (let i = 0; i < scaled.values.length; i++) scaled.values[i]! *= ratio;
+        tracks.push(scaled);
+      } else if (property !== 'scale') {
+        tracks.push(track);
+      }
+    }
+    const clip = new THREE.AnimationClip(source.name, source.duration, tracks);
+    const action = mixer.clipAction(clip);
+    action.setLoop(info[source.name]?.loop === false ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    action.clampWhenFinished = true;
+    actions.set(source.name, action);
+  }
+  const action = (name: string) => {
+    const a = actions.get(name);
+    if (!a) throw new Error(`${entry.id}: movement ${name} missing`);
+    return a;
+  };
+
+  // Where in each walking recording the left foot is farthest forward: the shared step phase starts there.
+  const phaseOffset = new Map<string, number>();
+  const gaitStride = new Map<string, number>();
+  for (const gait of GAITS) {
+    const a = action(gait);
+    const d = a.getClip().duration;
+    phaseOffset.set(gait, leftFootForwardTime(mixer, a, body, leftFoot, rightFoot) / d);
+    // Metres covered by one full cycle (two steps) at the recording's own speed.
+    gaitStride.set(gait, Math.max(0.3, (info[gait]?.speed ?? 1) * d));
+  }
+  mixer.stopAllAction();
+  body.updateMatrixWorld(true);
+
+  const idle = action('idle');
+  idle.play();
+  for (const gait of GAITS) {
+    const a = action(gait);
+    a.play();
+    a.setEffectiveWeight(0);
+    a.timeScale = 0;
+  }
+
+  // Eye height while standing, measured in the idle pose.
+  mixer.update(0);
+  body.updateMatrixWorld(true);
+  const eyeHeight = head.getWorldPosition(new THREE.Vector3()).y + 0.08;
+
+  const face = createFace(body, bone, root);
+
+  let speed = 0;
+  let smoothedSpeed = 0;
+  let phase = 0;
+  let moving = 0;
+
+  const gaitSpeeds = GAITS.map(g => info[g]?.speed ?? 1);
+
+  return {
+    entry,
+    root,
+    head,
+    eyeHeight,
+    setSpeed(s) {
+      speed = Math.max(0, s);
+    },
+    setHeadVisible(visible) {
+      head.scale.setScalar(visible ? 1 : 0.001);
+    },
+    lookAt(target) {
+      face.lookTarget = target ? target.clone() : null;
+    },
+    holdEyesClosed(closed) {
+      face.holdClosed = closed;
+    },
+    update(dt) {
+      smoothedSpeed += (speed - smoothedSpeed) * (1 - Math.exp(-dt * 10));
+      const v = smoothedSpeed;
+      // How much the character is walking at all (vs standing): fades in over the first slow steps.
+      const target = THREE.MathUtils.smoothstep(v, 0.05, 0.45);
+      moving += (target - moving) * (1 - Math.exp(-dt * 8));
+
+      // Which two gaits to blend, and how far between them.
+      let lo = 0;
+      while (lo < GAITS.length - 2 && v > gaitSpeeds[lo + 1]!) lo++;
+      const hi = lo + 1;
+      const t = THREE.MathUtils.clamp((v - gaitSpeeds[lo]!) / (gaitSpeeds[hi]! - gaitSpeeds[lo]!), 0, 1);
+      const stride = THREE.MathUtils.lerp(gaitStride.get(GAITS[lo]!)!, gaitStride.get(GAITS[hi]!)!, t);
+      // Below the slowest recording, keep its stride and slow the steps down.
+      phase = (phase + (Math.max(v, 0.15 * moving) * dt) / stride) % 1;
+
+      idle.setEffectiveWeight(1 - moving);
+      GAITS.forEach((gait, i) => {
+        const a = action(gait);
+        const w = i === lo ? 1 - t : i === hi ? t : 0;
+        a.setEffectiveWeight(w * moving);
+        a.time = ((phase + phaseOffset.get(gait)!) % 1) * a.getClip().duration;
+      });
+      mixer.update(dt);
+      face.update(dt, moving);
+    },
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(body);
+      body.traverse(o => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) (mesh.material as THREE.Material).dispose();
+      });
+    },
+  };
+}
+
+function splitTrack(name: string): [string, string] {
+  const dot = name.lastIndexOf('.');
+  return [name.slice(0, dot), name.slice(dot + 1)];
+}
+
+function firstHipY(clip: THREE.AnimationClip): number {
+  const track = clip.tracks.find(t => t.name === 'Bip01.position');
+  return track ? track.values[1]! : 0;
+}
+
+/** Samples a walking recording and returns the time when the left foot is farthest in front of the right. */
+function leftFootForwardTime(
+  mixer: THREE.AnimationMixer,
+  action: THREE.AnimationAction,
+  body: THREE.Object3D,
+  left: THREE.Object3D,
+  right: THREE.Object3D,
+): number {
+  mixer.stopAllAction();
+  action.reset().play();
+  action.setEffectiveWeight(1);
+  action.timeScale = 0;
+  const duration = action.getClip().duration;
+  const l = new THREE.Vector3();
+  const r = new THREE.Vector3();
+  let best = 0;
+  let bestTime = 0;
+  const steps = 48;
+  for (let i = 0; i < steps; i++) {
+    action.time = (i / steps) * duration;
+    mixer.update(0);
+    body.updateMatrixWorld(true);
+    left.getWorldPosition(l);
+    right.getWorldPosition(r);
+    const ahead = l.z - r.z;
+    if (i === 0 || ahead > best) {
+      best = ahead;
+      bestTime = action.time;
+    }
+  }
+  action.stop();
+  return bestTime;
+}
+
+/*
+  The face's small life: blinking (every few seconds, sometimes twice), and the
+  head and eyes turning towards someone to look at. Applied on top of the
+  recorded movement, after it, every frame.
+
+  Rocketbox eyelid bones sit on the lids: a blink moves the upper lid down to
+  meet the lower one, along the head's own down direction.
+*/
+function createFace(body: THREE.Object3D, bone: (name: string) => THREE.Object3D, root: THREE.Object3D) {
+  // Per eye: the upper lid travels most of the way to the lower one, the lower lid a little up.
+  const lidPairs = (['R', 'L'] as const).map(side => {
+    const top = bone(`Bip01 ${side}EyeBlinkTop`);
+    const bottom = bone(`Bip01 ${side}EyeBlinkBottom`);
+    return { top, bottom, topRest: top.position.clone(), bottomRest: bottom.position.clone() };
+  });
+  const eyes = [bone('Bip01 REye'), bone('Bip01 LEye')].map(b => ({ bone: b, rest: b.quaternion.clone() }));
+  const neck = bone('Bip01 Neck');
+  const head = bone('Bip01 Head');
+
+  let nextBlink = 1 + Math.random() * 3;
+  let blinkTime = -1;
+  let doubleBlink = false;
+  let yaw = 0;
+  let pitch = 0;
+  let saccade = new THREE.Vector2();
+  let nextSaccade = 0.5;
+
+  const down = new THREE.Vector3();
+  const parentQ = new THREE.Quaternion();
+  const local = new THREE.Vector3();
+  const toTarget = new THREE.Vector3();
+  const headPos = new THREE.Vector3();
+  const rootInv = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const axis = new THREE.Vector3();
+  const rootQ = new THREE.Quaternion();
+
+  /** Rotates a bone by `angle` about a world-space axis, keeping its animated pose underneath. */
+  const turn = (b: THREE.Object3D, worldAxis: THREE.Vector3, angle: number) => {
+    b.parent!.getWorldQuaternion(parentQ);
+    axis.copy(worldAxis).applyQuaternion(parentQ.invert());
+    q.setFromAxisAngle(axis, angle);
+    b.quaternion.premultiply(q);
+  };
+
+  const face = {
+    lookTarget: null as THREE.Vector3 | null,
+    holdClosed: false,
+    update(dt: number, moving: number) {
+      // Blinking: about 150 ms, every 2–6 s, now and then twice in a row.
+      nextBlink -= dt;
+      if (nextBlink <= 0 && blinkTime < 0) {
+        blinkTime = 0;
+        doubleBlink = Math.random() < 0.15;
+        nextBlink = 2 + Math.random() * 4;
+      }
+      let closed = 0;
+      if (blinkTime >= 0) {
+        blinkTime += dt;
+        const d = 0.16;
+        closed = blinkTime < d ? Math.sin((blinkTime / d) * Math.PI) : 0;
+        if (blinkTime >= d) {
+          if (doubleBlink) {
+            doubleBlink = false;
+            blinkTime = -0.12;
+            nextBlink = 0.12;
+          } else blinkTime = -1;
+        }
+      }
+      if (face.holdClosed) closed = 1;
+      // Relaxed upper lids cover a sliver of the iris, as in a calm face (wide open reads as staring).
+      closed = Math.max(closed, 0.14);
+
+      // Head and eyes towards the target, within what a neck can do; eyes lead, head follows.
+      let wantYaw = 0;
+      let wantPitch = 0;
+      if (face.lookTarget) {
+        head.getWorldPosition(headPos);
+        rootInv.copy(root.matrixWorld).invert();
+        toTarget.copy(face.lookTarget).sub(headPos);
+        root.getWorldQuaternion(rootQ);
+        toTarget.applyQuaternion(rootQ.clone().invert());
+        const y = Math.atan2(toTarget.x, toTarget.z);
+        const p = Math.atan2(toTarget.y, Math.hypot(toTarget.x, toTarget.z));
+        // Behind the shoulder is too far to turn to: look ahead instead.
+        if (Math.abs(y) < 1.9) {
+          wantYaw = THREE.MathUtils.clamp(y, -1.1, 1.1) * (1 - moving * 0.5);
+          wantPitch = THREE.MathUtils.clamp(p, -0.45, 0.35);
+        }
+      }
+      yaw += (wantYaw - yaw) * (1 - Math.exp(-dt * 4));
+      pitch += (wantPitch - pitch) * (1 - Math.exp(-dt * 4));
+
+      body.updateMatrixWorld(true);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(rootQ.copy(root.quaternion));
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(rootQ);
+      for (const [b, share] of [[neck, 0.4], [head, 0.6]] as const) {
+        turn(b, up, yaw * share);
+        turn(b, right, -pitch * share);
+        b.updateMatrixWorld(true);
+      }
+
+      // Eyes: small quick jumps around the target, like real eyes never stay perfectly still.
+      nextSaccade -= dt;
+      if (nextSaccade <= 0) {
+        saccade.set((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.06);
+        nextSaccade = 0.4 + Math.random() * 1.6;
+      }
+      for (const e of eyes) {
+        e.bone.quaternion.copy(e.rest);
+        e.bone.updateMatrixWorld(true);
+        turn(e.bone, up, (wantYaw - yaw) * 0.8 + saccade.x);
+        turn(e.bone, right, -((wantPitch - pitch) * 0.8 + saccade.y));
+      }
+
+      // Eyelids: each moves along the line between the two lids (the closing direction,
+      // whatever the bone axes are), measured in the current pose.
+      head.updateMatrixWorld(true);
+      for (const pair of lidPairs) {
+        const topW = pair.top.parent!.localToWorld(local.copy(pair.topRest));
+        const bottomW = pair.bottom.parent!.localToWorld(down.copy(pair.bottomRest));
+        const gap = new THREE.Vector3().subVectors(bottomW, topW);
+        pair.top.position.copy(pair.top.parent!.worldToLocal(topW.clone().addScaledVector(gap, 0.82 * closed)));
+        pair.bottom.position.copy(pair.bottom.parent!.worldToLocal(bottomW.clone().addScaledVector(gap, -0.18 * closed)));
+      }
+    },
+  };
+  return face;
+}

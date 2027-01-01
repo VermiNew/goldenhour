@@ -4,7 +4,7 @@ A quiet 3D garden for meeting the people you miss. Walk together, sit on a bench
 
 > **Polska wersja:** [README.pl.md](README.pl.md)
 
-> **Status:** early development. The garden comes first, then characters, then playing together.
+> **Status:** early development. The garden and the characters are in; playing together comes next.
 
 ## What it will be
 

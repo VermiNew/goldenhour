@@ -12,8 +12,8 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
 const args = new Map(process.argv.slice(2).map(a => {
-  const [k, v] = a.replace(/^--/, '').split('=');
-  return [k, v ?? 'true'];
+  const [k, ...v] = a.replace(/^--/, '').split('=');
+  return [k, v.length ? v.join('=') : 'true'];
 }));
 const base = args.get('url') ?? 'http://localhost:5180/';
 const preset = args.get('preset') ?? 'high';
@@ -34,13 +34,15 @@ page.on('console', msg => {
 page.on('pageerror', err => console.log(`[page error] ${err.message}`));
 
 for (const shot of shots) {
-  const url = `${base}?preset=${preset}&shot=${shot}&time=${time}`;
+  // --extra="player&avatar=Female_Adult_01&view=front" adds URL parameters (see src/main.ts).
+  const extra = args.get('extra') ? `&${args.get('extra')}` : '';
+  const url = `${base}?preset=${preset}&shot=${shot}&time=${time}${extra}`;
   const started = Date.now();
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.goldenhour?.ready === true, null, { timeout: 600_000, polling: 1000 });
   // Let the loading screen fade and a few frames settle.
   await page.waitForTimeout(Number(args.get('settle') ?? 4000));
-  const file = `shots/${preset}-${shot}.png`;
+  const file = `shots/${preset}-${shot}${args.get('name') ? `-${args.get('name')}` : ''}.png`;
   await page.screenshot({ path: file });
   const info = await page.evaluate(() => {
     const r = window.goldenhour?.renderer?.info;

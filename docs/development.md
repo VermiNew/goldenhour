@@ -43,11 +43,28 @@ the triangles, 256 px textures) for farther away. `src/world/props.ts` swaps the
 placement. Manifest fields: `simplify` and `error` for the near copy, `far` and
 `farError` for the far one.
 
+## Characters
+
+`npm run avatars` (`tools/avatars/build.mjs`) builds the characters from Microsoft Rocketbox:
+it downloads the pinned commit's FBX and TGA files into `.cache/rocketbox/`, converts them with
+FBX2glTF, and writes `public/assets/avatars/` (one `.glb` and one picture per character, the
+movements per skeleton, `catalog.json`). To add a character, add it to
+`tools/avatars/manifest.json` and run `npm run avatars -- --only=<id> --skip-animations`.
+
+In the game (`src/avatar/avatar.ts`) only bone rotations come from the recordings, plus the hip
+height scaled to the character, so everyone keeps their own proportions. Walking blends the
+stroll, walk and jog recordings at one shared step phase that advances with the distance covered,
+so the feet do not slide.
+
 ## Looking at the garden
 
 - `?preset=low|medium|high|ultra` picks a graphics preset for the visit; `1`–`4` switch it live.
+- `?avatar=<id>` plays that character; `?free` flies a free camera instead (the default with `?shot`
+  unless `?player` is given); `?view=front&distance=1` puts the camera in front of the character,
+  `?speed=1.2` plays walking on the spot, `?eyes-closed` and `?look-camera` test the face.
 - `?shot=0..6` starts at a fixed viewpoint (6 is the pond, for its reflections), `?time=12.5` freezes the wind.
-- `npm run shots -- --preset=high --shots=0,1,3` takes screenshots of a running `npm run dev`
+- `npm run shots -- --preset=high --shots=1 --extra="player&view=front" --name=front` passes extra
+  parameters; without them it takes screenshots of a running `npm run dev`
   into `shots/` (git-ignored), and prints draw calls and triangles per frame. Set `CHROME=` to the
   browser's path if it is not `/usr/bin/google-chrome`. Without a graphics card the browser draws in
   software: about a minute per picture.
@@ -69,3 +86,6 @@ placement. Manifest fields: `simplify` and `error` for the near copy, `far` and
   several times the ground's light and the meadow turned straw-yellow; their sky reflection is cut
   for the same reason.
 - `renderer.info` is reset before the world updates, because the pond's reflection is drawn there.
+- Rocketbox eyelid bones have no useful axis: a blink moves each upper lid along the line to the
+  lower one, measured in the current pose (`createFace` in `src/avatar/avatar.ts`).
+- The shots script's `--extra=` value contains `=` signs; arguments are split at the first `=` only.

@@ -6,10 +6,19 @@
     ?preset=low|medium|high|ultra   graphics preset for this visit
     ?shot=0..6                      start at one of the fixed viewpoints
     ?time=<seconds>                 freeze the wind at this moment
+    ?free                           fly around with a free camera instead of a character
+                                    (the default with ?shot, unless ?player is given too)
+    ?avatar=<id>                    which character to play (see public/assets/avatars/catalog.json)
+    ?view=front                     third-person camera in front of the character (screenshots)
+    ?distance=<m>                   third-person camera distance (screenshots)
+    ?eyes-closed, ?look-camera      face tests: eyelids shut, head and eyes towards the camera
+    ?speed=<m/s>                    play the character's steps at this speed without moving (screenshots)
 */
 import './styles/main.css';
 import * as THREE from 'three';
+import { loadAvatar, loadCatalog } from './avatar/avatar.ts';
 import { createWalkCamera } from './camera/walk-camera.ts';
+import { createPlayer, type Collider } from './player/player.ts';
 import { Progress } from './core/progress.ts';
 import { createPipeline, createRenderer } from './render/pipeline.ts';
 import { PRESET_LABELS, PRESETS, loadGraphics, presetSettings, saveGraphics, type GraphicsSettings, type PresetName } from './settings/graphics.ts';
@@ -17,7 +26,7 @@ import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
 import { createGrass } from './world/grass.ts';
-import { SPAWN, placements, trees } from './world/layout.ts';
+import { SPAWN, placements, pondDistance, trees } from './world/layout.ts';
 import { createProps } from './world/props.ts';
 import { createSky } from './world/sky.ts';
 import { SUN_COLOR, SUN_INTENSITY, createSunlight } from './world/sunlight.ts';
@@ -107,6 +116,22 @@ async function start(): Promise<void> {
   dust.points.visible = settings.dust > 0;
   scene.add(dust.points);
 
+  // The visitor's character.
+  const catalog = await progress.run('Przychodzi Twoja postać', 2, () => loadCatalog());
+  const wanted = params.get('avatar') ?? readStored('goldenhour.avatar') ?? 'Male_Adult_01';
+  const entry = catalog.avatars.find(a => a.id === wanted) ?? catalog.avatars[0]!;
+  const avatar = await loadAvatar(entry, catalog);
+  scene.add(avatar.root);
+  const colliders: Collider[] = [
+    ...spots.map(t => ({ x: t.x, z: t.z, r: t.preset.startsWith('Bush') ? 0.7 : 0.22 + t.height * 0.018 })),
+    ...placements()
+      .filter(p => ['street_lamp_01', 'boulder_01', 'tree_stump_01', 'stone_fire_pit', 'concrete_cat_statue', 'planter_box_01', 'potted_plant_01'].includes(p.model))
+      .map(p => ({ x: p.x, z: p.z, r: p.model === 'street_lamp_01' ? 0.18 : p.model === 'boulder_01' ? 1.1 * p.scale : 0.45 * p.scale })),
+  ];
+  const player = createPlayer(camera, canvas, avatar, colliders, (x, z) => pondDistance(x, z) < 0.35);
+  const forcedSpeed = params.has('speed') ? Number(params.get('speed')) : null;
+  if (params.has('eyes-closed')) avatar.holdEyesClosed(true);
+
   const pipeline = createPipeline(renderer, scene, camera, settings, sunSource);
   const syncResolution = () => {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -116,16 +141,29 @@ async function start(): Promise<void> {
   syncResolution();
   // Count draw calls and triangles for the whole frame, not only the last post-processing pass.
   renderer.info.autoReset = false;
-  const walk = createWalkCamera(camera, canvas);
+  const free = params.has('free') || (params.has('shot') && !params.has('player'));
+  const walk = free ? createWalkCamera(camera, canvas) : null;
   const shot = SHOTS[Number(params.get('shot') ?? -1)] ?? SHOTS[0]!;
-  walk.setPose(shot[0], shot[1], shot[2], shot[3]);
+  if (walk) {
+    walk.setPose(shot[0], shot[1], shot[2], shot[3]);
+    avatar.root.visible = false;
+  } else {
+    // Camera yaw 0 looks towards -z; a character facing 0 looks towards +z.
+    if (params.has('distance')) player.setDistance(Number(params.get('distance')));
+    player.place(shot[0], shot[1], shot[2] + Math.PI, params.get('view') === 'front');
+    if (params.has('look-camera')) avatar.lookAt(camera.position);
+  }
 
   const frozenTime = params.has('time') ? Number(params.get('time')) : null;
   const clock = new THREE.Timer();
   let time = frozenTime ?? 0;
 
   const updateWorld = (dt: number) => {
-    walk.update(dt);
+    if (walk) walk.update(dt);
+    else if (forcedSpeed !== null) {
+      avatar.setSpeed(forcedSpeed);
+      avatar.update(dt);
+    } else player.update(dt);
     sky.follow(camera);
     const sunDistance = camera.far * 0.85;
     sunSource.position.copy(camera.position).addScaledVector(sky.skySunDirection, sunDistance);
@@ -194,13 +232,22 @@ async function start(): Promise<void> {
   };
   requestAnimationFrame(frame);
 
-  (window as unknown as { goldenhour: unknown }).goldenhour = { ready: true, renderer, scene, camera };
+  (window as unknown as { goldenhour: unknown }).goldenhour = { ready: true, renderer, scene, camera, avatar };
+}
+
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
 function showHint(): void {
   const hint = document.createElement('div');
   hint.className = 'hint';
-  hint.innerHTML = '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> spacer · przytrzymaj mysz, żeby się rozejrzeć · <kbd>Shift</kbd> szybciej · <kbd>1</kbd>–<kbd>4</kbd> jakość grafiki';
+  hint.innerHTML =
+    '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> chodzenie · przytrzymaj mysz, żeby się rozejrzeć · <kbd>Shift</kbd> bieg · <kbd>Ctrl</kbd> spacer · <kbd>V</kbd> widok z oczu · kółko myszy: odległość · <kbd>1</kbd>–<kbd>4</kbd> jakość grafiki';
   document.body.append(hint);
   window.setTimeout(() => (hint.dataset.hidden = ''), 9000);
   window.setTimeout(() => hint.remove(), 11000);
