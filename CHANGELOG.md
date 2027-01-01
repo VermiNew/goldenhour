@@ -52,6 +52,8 @@ All notable changes to Goldenhour are written here. The format follows
   and rings spread on the pond.
 - "Pora dnia i pogoda" panel (`T`): an hour slider, seven moments of the day, the weather, and
   "Czas płynie" (an hour of the garden in two minutes). Choices glide in over a few seconds.
+- Life: fireflies blink over the grass and in the grove after dusk; butterflies (whites, brimstones,
+  peacocks) flutter over the flowerbeds by day. Both hide in the rain.
 - Faces come alive: blinking (sometimes twice), small eye movements, head and eyes turning towards
   someone to look at.
 

@@ -89,8 +89,7 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
 
   const prepareMaterial = (material: THREE.MeshStandardMaterial) => {
     if (/glass/i.test(material.name)) {
-      // Lamp glass: lamps are just coming on in the late afternoon, a faint warm glow.
-      // (With times of day this will follow the light: off by day, bright in the evening.)
+      // Lamp glass: dark by day, glowing from dusk (setNight).
       material.transparent = true;
       material.depthWrite = false;
       material.emissive = LANTERN_GLOW;
@@ -212,7 +211,7 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
     group,
     small: smallProps,
     setNight(amount, near) {
-      for (const m of glass) m.emissiveIntensity = 0.9 + amount * 7;
+      for (const m of glass) m.emissiveIntensity = 0.12 + amount * 7;
       lampTimer -= 1;
       if (lampTimer <= 0) {
         lampTimer = 20;

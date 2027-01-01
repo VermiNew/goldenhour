@@ -97,6 +97,6 @@ mocniejszych kartach, Niskie na grafice zintegrowanej.
 1. ✅ Las dookoła i drzewa w poziomach szczegółów (zamknięcie + budżet).
 2. ✅ Światło: mgiełka od słońca, smugi słońca, odbicia w stawie, świecące latarnie, drobinki w słońcu.
 3. Zakątki: huśtawka, altanka, pomost, koc, mostek ze strumykiem, furtka i żywopłoty.
-4. Życie: ptaki, motyle, świetliki, kaczki.
+4. Życie: ✅ motyle, ✅ świetliki; dalej ptaki i kaczki.
 5. Dźwięk.
 6. ✅ Pory dnia i pogoda (Qwantani: świt → noc, pochmurno, deszcz, mgła; panel `T`).

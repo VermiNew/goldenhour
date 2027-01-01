@@ -34,6 +34,7 @@ import { createGrass } from './world/grass.ts';
 import { SPAWN, placements, pondDistance, seats, trees } from './world/layout.ts';
 import { createProps } from './world/props.ts';
 import { createRain } from './world/rain.ts';
+import { createLife } from './world/life.ts';
 import { DEFAULT_TIME, createSky, type Weather } from './world/sky.ts';
 import { createSunlight } from './world/sunlight.ts';
 import { buildMasks, createTerrain } from './world/terrain.ts';
@@ -138,6 +139,9 @@ async function start(): Promise<void> {
   props.setDetail(settings.detailDistance);
   treeSet.setDetail(settings.detailDistance);
 
+  const life = createLife();
+  scene.add(life.group);
+
   const rain = createRain(settings.rainDrops);
   scene.add(rain.mesh);
   let wetness = sky.weather.rain;
@@ -231,6 +235,12 @@ async function start(): Promise<void> {
     wetness += (sky.weather.rain - wetness) * (1 - Math.exp(-dt * (sky.weather.rain > wetness ? 0.25 : 0.03)));
     terrain.uniforms.wetness.value = wetness;
     water.setRain(sky.weather.rain);
+    life.update(
+      time,
+      THREE.MathUtils.smoothstep(sky.sunElevation, 2, 12) * (1 - sky.weather.fog),
+      THREE.MathUtils.smoothstep(-sky.sunElevation, 2, 10),
+      sky.weather.rain,
+    );
     sun.update(camera);
     grass.update(time, camera);
     water.update(time);
@@ -238,7 +248,7 @@ async function start(): Promise<void> {
     props.update(camera);
     // The reflection is small and rippled: simpler trees and no small plants look the same there.
     treeSet.setDetail(settings.detailDistance * 0.4);
-    water.renderReflection(renderer, scene, camera, [grass.mesh, dust.points, rain.mesh, ...props.small]);
+    water.renderReflection(renderer, scene, camera, [grass.mesh, dust.points, rain.mesh, life.group, ...props.small]);
     treeSet.setDetail(settings.detailDistance);
   };
 
