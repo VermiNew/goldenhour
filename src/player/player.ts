@@ -82,6 +82,7 @@ export function createPlayer(
   let approach: { seat: Seat; start: THREE.Vector3 } | null = null;
   let seat: Seat | null = null;
   let seatLift = 0;
+  let standingUp = false;
   let lastPrompt: Prompt = null;
   let interact = false;
   let standRequest = false;
@@ -190,7 +191,12 @@ export function createPlayer(
   const portraitPos = new THREE.Vector3();
   const limit = TERRAIN_SIZE / 2 - 60;
 
-  const collide = (p: THREE.Vector3) => {
+  /**
+   * Keeps `p` out of the solid circles. Walking into one stops at its edge; but if the character is
+   * already inside (standing up from a bench ends partly in it), it steps out over a few frames
+   * instead of being shoved out in one.
+   */
+  const collide = (p: THREE.Vector3, from: THREE.Vector3, dt: number) => {
     const radius = 0.3;
     for (const c of colliders) {
       const dx = p.x - c.x;
@@ -199,8 +205,12 @@ export function createPlayer(
       const d2 = dx * dx + dz * dz;
       if (d2 < min * min && d2 > 1e-8) {
         const d = Math.sqrt(d2);
-        p.x = c.x + (dx / d) * min;
-        p.z = c.z + (dz / d) * min;
+        const inside = min - Math.hypot(from.x - c.x, from.z - c.z);
+        // How far out it may go this frame: all the way when walking in, at most 1.2 m/s when it
+        // started inside.
+        const push = inside > 0.02 ? Math.min(min - d, dt * 1.2) : min - d;
+        p.x += (dx / d) * push;
+        p.z += (dz / d) * push;
       }
     }
     p.x = THREE.MathUtils.clamp(p.x, -limit, limit);
@@ -219,7 +229,7 @@ export function createPlayer(
     let best = max;
     for (const c of colliders) {
       // Only trunks near the line matter; the circle is widened so the lens keeps clear of the bark.
-      const r = c.r + 0.25;
+      const r = c.r + 0.4;
       const ox = from.x - c.x;
       const oz = from.z - c.z;
       if (Math.abs(ox) > max + r + 1 || Math.abs(oz) > max + r + 1) continue;
@@ -254,9 +264,12 @@ export function createPlayer(
     target.y += standY;
     if (dt <= 0) smoothTarget.copy(target);
     else smoothTarget.lerp(target, 1 - Math.exp(-dt * 12));
-    // A tree trunk between the character and the camera pulls the camera in (at once), and it eases back out.
+    // A tree trunk between the character and the camera pulls the camera in, and it eases back out.
+    // Pulling in is quick but not instant: at once was a 2-3 m jump in one frame when walking
+    // past trunks (seen on video). The wider circle in clearDistance leaves room for the quick glide.
     const wanted = Math.min(distance, clearDistance(smoothTarget, camera.quaternion, distance));
-    shownDistance = wanted < shownDistance || dt <= 0 ? wanted : shownDistance + (wanted - shownDistance) * (1 - Math.exp(-dt * 3));
+    if (dt <= 0) shownDistance = wanted;
+    else shownDistance += (wanted - shownDistance) * (1 - Math.exp(-dt * (wanted < shownDistance ? 10 : 3)));
     offset.set(0, 0, shownDistance).applyQuaternion(camera.quaternion);
     camera.position.copy(smoothTarget).add(offset);
     if (portraitT > 0.001) {
@@ -300,7 +313,10 @@ export function createPlayer(
         interact = false;
       }
       if (standRequest && current.posture === 'seated') {
+        standingUp = true;
         void current.standUp().then(() => {
+          standingUp = false;
+          seatLift = 0;
           seat = null;
         });
       }
@@ -315,7 +331,12 @@ export function createPlayer(
         velocity.set(0, 0, 0);
         const target = seat ? heightAt(seat.baseX, seat.baseZ) - 0.01 + seat.height + 0.16 - current.seatedHipHeight : 0;
         seatLift += ((current.posture === 'seated' || approachDone ? 1 : 0) - seatLift) * (1 - Math.exp(-dt * 3));
-        current.root.position.set(position.x, THREE.MathUtils.lerp(heightAt(position.x, position.z), target, seatLift), position.z);
+        // Standing up, the hips stay on the seat until the recording lifts them off it, and the
+        // character comes down to the ground with them. (Lowering it only once the recording had
+        // ended dropped it ~0.2 m in one frame.)
+        const groundY = heightAt(position.x, position.z);
+        const lift = standingUp && seat ? Math.max(groundY, target + current.seatedHipHeight - current.hipHeight) : target;
+        current.root.position.set(position.x, THREE.MathUtils.lerp(groundY, lift, seatLift), position.z);
         current.root.rotation.y = facing;
         current.root.updateMatrixWorld(true);
         current.setSpeed(0);
@@ -325,7 +346,6 @@ export function createPlayer(
         return;
       }
       approachDone = false;
-      if (seatLift > 0.001) seatLift += (0 - seatLift) * (1 - Math.exp(-dt * 6));
 
       if (approach) {
         const to = approach.start.clone().sub(position);
@@ -410,7 +430,7 @@ export function createPlayer(
 
       const next = position.clone().addScaledVector(velocity, dt);
       // Walking up to a seat goes right to the bench, inside its solid circles.
-      if (!approach) collide(next);
+      if (!approach) collide(next, position, dt);
       if (blocked(next.x, next.z)) {
         // Slide along the water's edge instead of stopping dead.
         const alongX = new THREE.Vector3(next.x, 0, position.z);

@@ -121,3 +121,10 @@ relative to the garment's average. To check a mask, overlay it on the body textu
 - The pond's reflection renders the whole scene: if it is the first render of a frame with
   `shadowMap.needsUpdate` set, it draws the shadow map with its own hidden plants and simpler trees.
   `water.renderReflection` saves the flag, clears it for the reflection and puts it back.
+- `renderer.compileAsync` prepares only what is visible: the loading screen shows every hidden object
+  for that moment (far model versions, tree detail levels, rain), or they compile on first sight and
+  stutter.
+- The frame limit on screens faster than 60 Hz: skipping "too soon after the last frame" rounds up to
+  whole refreshes (on 200 Hz: 15 ms, so 67 fps). `main.ts` keeps a schedule (`nextDue`) instead.
+- Under SwiftShader one frame takes ~250 ms and the game caps a step at 0.1 s, so anything measured per
+  frame there (camera jumps) shows 6× bigger steps than on a real card; judge by metres per second.

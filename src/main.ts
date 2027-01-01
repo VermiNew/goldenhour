@@ -329,11 +329,22 @@ async function start(): Promise<void> {
   progress.setLabel('Przygotowuję grafikę');
   await nextFrame();
   updateWorld(0);
-  // Both versions of every shader: with the lamps' lights (night) and without (day).
+  // Every shader the garden can need, prepared now rather than on its first appearance (which shows
+  // as a stutter): three.js prepares only what is visible, so for this moment everything is shown,
+  // the near and far version of every model, every tree detail level, rain, fireflies. Both versions
+  // of each: with the lamps' lights (night) and without (day).
+  const hidden: THREE.Object3D[] = [];
+  scene.traverse(o => {
+    if (!o.visible) {
+      hidden.push(o);
+      o.visible = true;
+    }
+  });
   props.forceLamps(true);
   await renderer.compileAsync(scene, camera);
   props.forceLamps(false);
   await renderer.compileAsync(scene, camera);
+  for (const o of hidden) o.visible = false;
   updateWorld(0);
   for (let i = 0; i < 3; i++) {
     pipeline.render(1 / 60);
@@ -960,13 +971,18 @@ async function start(): Promise<void> {
     } else calmFor = 0;
   };
 
-  let lastDrawn = 0;
+  let nextDue = 0;
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     if (benchmarking) return;
-    // Frame limit: skip this screen refresh if the last frame was drawn too recently.
-    if (settings.fpsLimit > 0 && now - lastDrawn < 1000 / settings.fpsLimit - 2) return;
-    lastDrawn = now;
+    // Frame limit: frames are due on a fixed schedule, so the average is exactly the limit even on a
+    // 144 or 200 Hz screen, whose refreshes do not divide evenly into 1/60 s (on 200 Hz: every 15 ms
+    // and 20 ms in turn). Skipping "too soon after the last one" gave 67 there (every 15 ms).
+    if (settings.fpsLimit > 0) {
+      const interval = 1000 / settings.fpsLimit;
+      if (now < nextDue - 1) return;
+      nextDue = now - nextDue > interval ? now + interval : nextDue + interval;
+    }
     clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
     if (frozenTime === null) time += dt;

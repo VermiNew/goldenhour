@@ -137,6 +137,15 @@ All notable changes to Goldenhour are written here. The format follows
 
 ### Fixed
 
+- The camera jumped 2–3 m in one frame when a tree trunk came between it and the character; it now
+  glides in quickly (about 0.3 s) and keeps a wider berth from the bark.
+- Standing up from a bench ended with a jolt: the recording finishes partly inside the bench's solid
+  shape, and the character was shoved out in one frame. It now steps out over a few frames, and its hips
+  stay on the seat until the recording lifts them off.
+- A short stutter the first time something came into view (a table, a far model, rain): the loading
+  screen now prepares the shaders of hidden things too.
+- The 60 frames per second limit gave 67 on a 200 Hz screen (a frame every 15 ms); frames are now due on
+  a fixed schedule, so the average is exactly the limit on any screen.
 - Sitting on a bench put the legs through the seat: the seat was taken as 0.45 m high (the model's planks
   are at 0.51 m) and the hips sat so far back that the shins went down through the seat's front. Now the
   hips sit over the middle of the seat at the right height, with the knees past its front edge.

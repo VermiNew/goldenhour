@@ -110,6 +110,8 @@ export interface Avatar {
   readonly posture: 'stand' | 'sitting' | 'seated';
   /** Where the sitting recordings end, relative to where they start, in the character's own frame. */
   readonly sitOffset: THREE.Vector3;
+  /** Height of the hips above the character's feet in this frame's pose (root space). */
+  readonly hipHeight: number;
   /** Height of the hips above the seat surface it was recorded on, for placing seats. */
   readonly seatedHipHeight: number;
   /** Movement the recordings carried the character through since the last call, in its own frame. */
@@ -389,6 +391,9 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
     },
     sitOffset,
     seatedHipHeight: seatedHipY,
+    get hipHeight() {
+      return hips.position.y;
+    },
     setSpeed(s) {
       speed = posture === 'stand' ? Math.max(0, s) : 0;
     },
