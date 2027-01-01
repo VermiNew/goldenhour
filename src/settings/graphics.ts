@@ -112,7 +112,7 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'base
     reflections: 0.5,
     lightShafts: true,
     dust: 500,
-    forestTrees: 190,
+    forestTrees: 150,
     groundTextureSize: 1024,
     anisotropy: 8,
   },

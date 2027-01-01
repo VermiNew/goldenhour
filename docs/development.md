@@ -118,3 +118,6 @@ relative to the garment's average. To check a mask, overlay it on the body textu
   to crouch and tuck its legs (`setJump`), which the foot IK turns into bent knees.
 - The performance test at full length takes hours under SwiftShader. `?bench-short` shrinks every count
   to a few frames, to check that the test itself runs through (its numbers mean nothing).
+- The pond's reflection renders the whole scene: if it is the first render of a frame with
+  `shadowMap.needsUpdate` set, it draws the shadow map with its own hidden plants and simpler trees.
+  `water.renderReflection` saves the flag, clears it for the reflection and puts it back.

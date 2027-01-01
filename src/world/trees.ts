@@ -85,6 +85,9 @@ function standardLeaves(old: THREE.MeshPhongMaterial, tint: THREE.Color): THREE.
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nvarying vec3 vLeafWorld;`)
+      // Leaves are rough: their sky reflection is approximated from the sky light already known,
+      // saving two texture reads on every leaf pixel (crowns are a big part of the picture).
+      .replace('#include <lights_fragment_maps>', LEAF_LIGHTS_MAPS)
       .replace(
         '#include <aomap_fragment>',
         /* glsl */ `#include <aomap_fragment>
@@ -98,6 +101,14 @@ function standardLeaves(old: THREE.MeshPhongMaterial, tint: THREE.Color): THREE.
   material.customProgramCacheKey = () => 'goldenhour-leaves';
   return material;
 }
+
+// For a rough surface the blurred sky reflection is close to the light from the whole sky (the
+// irradiance, already worked out) divided by pi: the same brightness, without the extra reads.
+const LEAF_LIGHTS_MAPS = THREE.ShaderChunk.lights_fragment_maps.replace(
+  'vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
+  'vec3 iblRadiance = irradiance * RECIPROCAL_PI;',
+);
+if (LEAF_LIGHTS_MAPS === THREE.ShaderChunk.lights_fragment_maps) console.warn('Leaves: three.js lighting chunk changed; leaves keep the full sky reflection.');
 
 /** Normals pointing out of the crown's centre, slightly upwards: soft, volumetric leaf shading. */
 function crownNormals(geometry: THREE.BufferGeometry): void {
@@ -134,9 +145,15 @@ const LEAF_TINTS: Record<string, THREE.Color> = {
 type Detail = 0 | 1 | 2 | 3;
 
 function simplify(options: Record<string, any>, detail: Detail): void {
-  if (detail === 0) return;
   const branch = options.branch;
   const leaves = options.leaves;
+  if (detail === 0) {
+    // EZ-Tree's presets are made for looking at one tree up close: rounder branches than a game
+    // needs. A fifth fewer rings and a quarter fewer sides look the same from a few metres.
+    for (const key of Object.keys(branch.sections)) branch.sections[key] = Math.max(2, Math.round(branch.sections[key] * 0.8));
+    for (const key of Object.keys(branch.segments)) branch.segments[key] = Math.max(3, Math.round(branch.segments[key] * 0.75));
+    return;
+  }
   const keep = [1, 0.6, 0.35, 0.22][detail]!;
   for (const key of Object.keys(branch.sections)) branch.sections[key] = Math.max(2, Math.round(branch.sections[key] * keep));
   for (const key of Object.keys(branch.segments)) branch.segments[key] = Math.max(3, Math.round(branch.segments[key] * [1, 0.6, 0.4, 0.25][detail]!));
@@ -188,7 +205,7 @@ function buildVariant(preset: TreeSpot['preset'], seed: number, detail: Detail =
 }
 
 /** Distances (metres) at which a garden tree switches to detail 1 and 2. */
-const LOD_DISTANCES: [number, number] = [26, 60];
+const LOD_DISTANCES: [number, number] = [20, 48];
 
 export function createTrees(
   renderer: THREE.WebGLRenderer,
@@ -252,7 +269,9 @@ export function createTrees(
     return variant;
   };
   group.add(createForestBelt(forestCount, forestLevel));
-  group.add(createFarForest(renderer, forestCount * 11, forestLevel));
+  // The pictures behind stay as many on every preset (they cost almost nothing), so a thinner
+  // ring of real trees on lower presets still closes the horizon.
+  group.add(createFarForest(renderer, Math.max(forestCount, 190) * 11, forestLevel));
 
   return {
     group,

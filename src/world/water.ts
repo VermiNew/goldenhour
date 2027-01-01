@@ -96,7 +96,12 @@ export function createWater(masks: GroundMasks): Water {
       const was = hidden.map(o => o.visible);
       hidden.forEach(o => (o.visible = false));
       mesh.visible = false;
+      // The reflection must never draw the sun's shadow map: it would do so with its own simpler,
+      // shadowless far trees and hidden plants, and the main picture would then lose those shadows.
+      const shadowsDue = renderer.shadowMap.needsUpdate;
+      renderer.shadowMap.needsUpdate = false;
       reflector.onBeforeRender(renderer, scene, camera, undefined as never, undefined as never, undefined as never);
+      renderer.shadowMap.needsUpdate = shadowsDue;
       mesh.visible = true;
       hidden.forEach((o, i) => (o.visible = was[i]!));
     },

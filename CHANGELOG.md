@@ -92,6 +92,12 @@ All notable changes to Goldenhour are written here. The format follows
 - Running is faster (4.3 m/s instead of 3.1) and uses a running recording (`run_fast_01`) on top of the
   jog, so the steps match the speed.
 - Sterowanie lists the keys in groups (chodzenie, kamera, ty, ogród) and includes jumping and help.
+- Trees are lighter: near trees have a fifth fewer rings and a quarter fewer sides on their branches,
+  trees switch to simpler versions sooner (20 m and 48 m instead of 26 m and 60 m), leaves take their soft
+  sky reflection from the sky light already worked out instead of two more texture reads, and Wysokie has a
+  thinner ring of real forest trees (150 instead of 190) with the same forest of pictures behind it.
+- Below Ultra the sun's shadows and the pond's reflection take turns: each is redrawn every other frame,
+  never both in the same frame.
 - Lighter on the graphics card again, with the same look: the ground reads only the textures that are
   really under each pixel and skips their relief beyond 70 m, far grass keeps fewer but wider blades,
   light shafts stop working while the sun is behind you or hidden by clouds, and edge smoothing uses the
@@ -108,3 +114,9 @@ All notable changes to Goldenhour are written here. The format follows
   without a pole, so it stood at knee height.
 - Benches are now the two-seat bench from the bench kit, without the stool and loose parts beside it.
 - The meadow is a deeper green instead of straw-yellow, and the lawn blades are a little fuller.
+
+### Fixed
+
+- Tree shadows disappeared while the pond was on screen: its reflection drew the sun's shadow map with
+  its own simpler, shadowless trees. The reflection no longer touches the shadow map, so shadows are the
+  same wherever you look (at golden hour the trees' long shadows now reach across the meadow).

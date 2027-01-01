@@ -231,7 +231,15 @@ async function start(): Promise<void> {
   const clock = new THREE.Timer();
   let time = frozenTime ?? 0;
 
+  let worldFrame = 0;
   const updateWorld = (dt: number) => {
+    // Below Ultra the sun's shadows (even frames) and the pond's reflection (odd frames) are each
+    // redrawn every other frame, taking turns so no frame pays for both. Both change slowly, and the
+    // reflection is rippled: the difference does not show.
+    worldFrame++;
+    const everyFrame = settings.preset === 'ultra';
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = everyFrame || worldFrame % 2 === 0;
     for (const tick of tickers) tick(dt);
     sky.update(dt, camera);
     updateLight();
@@ -282,9 +290,11 @@ async function start(): Promise<void> {
     treeSet.update(time);
     props.update(camera);
     // The reflection is small and rippled: simpler trees and no small plants look the same there.
-    treeSet.setDetail(settings.detailDistance * 0.4);
-    water.renderReflection(renderer, scene, camera, [grass.mesh, dust.points, rain.mesh, life.group, ...props.small]);
-    treeSet.setDetail(settings.detailDistance);
+    if (everyFrame || worldFrame % 2 === 1) {
+      treeSet.setDetail(settings.detailDistance * 0.4);
+      water.renderReflection(renderer, scene, camera, [grass.mesh, dust.points, rain.mesh, life.group, ...props.small]);
+      treeSet.setDetail(settings.detailDistance);
+    }
   };
 
   // Warm-up: compile every shader and draw a few frames while the loading screen is still up.
@@ -529,7 +539,6 @@ async function start(): Promise<void> {
 
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const onePixel = new Uint8Array(4);
-  let benchFrame = 0;
   let before: { hour: number; weather: WeatherName; wetness: number } | null = null;
   const lookYaw = new THREE.Euler();
   const hooks: BenchmarkHooks = {
@@ -580,10 +589,6 @@ async function start(): Promise<void> {
     },
     drawFrame(dt) {
       renderer.info.reset();
-      // As in the game: below Ultra the sun's shadows are redrawn every other frame.
-      benchFrame++;
-      renderer.shadowMap.autoUpdate = false;
-      renderer.shadowMap.needsUpdate = settings.preset === 'ultra' || benchFrame % 2 === 0;
       time += dt;
       updateWorld(dt);
       if (plainRender) renderer.render(scene, camera);
@@ -716,7 +721,6 @@ async function start(): Promise<void> {
     syncResolution();
   });
 
-  let frameCount = 0;
   /*
     Automatic resolution: when the last two seconds ran under 55 frames per
     second, draw at a slightly lower resolution (down to 70% of the chosen one);
@@ -773,10 +777,6 @@ async function start(): Promise<void> {
     if (frozenTime === null) time += dt;
     // Reset first, so the pond's reflection pass is counted too.
     renderer.info.reset();
-    // The sun's shadows change slowly: below Ultra they are redrawn every other frame.
-    frameCount++;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = settings.preset === 'ultra' || frameCount % 2 === 0;
     updateWorld(dt);
     autoResolution(dt);
     pipeline.render(dt);
