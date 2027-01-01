@@ -31,7 +31,7 @@ const SMALL_NEAR_DISTANCE = 16;
 const SMALL_CULL_DISTANCE = 55;
 
 /** Models that should stand upright even on a slope (furniture, lanterns); the rest lean with the ground. */
-const UPRIGHT = new Set(['modular_street_seating', 'wooden_picnic_table', 'outdoor_table_chair_set_01', 'street_lamp_02', 'planter_box_01', 'potted_plant_01', 'concrete_cat_statue', 'watering_can_metal_01', 'stone_fire_pit']);
+const UPRIGHT = new Set(['modular_street_seating', 'wooden_picnic_table', 'outdoor_table_chair_set_01', 'street_lamp_01', 'planter_box_01', 'potted_plant_01', 'concrete_cat_statue', 'watering_can_metal_01', 'stone_fire_pit']);
 /** Small plants do not need to cast shadows: it saves a lot of shadow-map work and looks the same. */
 const LANTERN_GLOW = new THREE.Color().setRGB(1.0, 0.62, 0.3, THREE.SRGBColorSpace);
 /**
@@ -79,11 +79,12 @@ export async function createProps(placements: Placement[], onModelLoaded?: () =>
 
   const prepareMaterial = (material: THREE.MeshStandardMaterial) => {
     if (/glass/i.test(material.name)) {
-      // Lantern glass: a soft warm glow even in daylight, so lanterns read as lanterns from afar.
+      // Lamp glass: lamps are just coming on in the late afternoon, a faint warm glow.
+      // (With times of day this will follow the light: off by day, bright in the evening.)
       material.transparent = true;
       material.depthWrite = false;
       material.emissive = LANTERN_GLOW;
-      material.emissiveIntensity = 2.4;
+      material.emissiveIntensity = 0.9;
     } else if (material.alphaTest > 0 || material.transparent) {
       // Foliage cards: cut out cleanly instead of blending, so they sort and shadow correctly.
       material.transparent = false;

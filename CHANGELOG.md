@@ -31,5 +31,7 @@ All notable changes to Goldenhour are written here. The format follows
 
 ### Changed
 
+- Lamps are real 3.9 m cast-iron lampposts (Poly Haven `street_lamp_01`); the old model was a wall lamp
+  without a pole, so it stood at knee height.
 - Benches are now the two-seat bench from the bench kit, without the stool and loose parts beside it.
 - The meadow is a deeper green instead of straw-yellow, and the lawn blades are a little fuller.

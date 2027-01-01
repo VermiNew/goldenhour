@@ -193,15 +193,15 @@
     "use": "Fire pit corner",
     "filesHash": "db8f04edd02bcfd3bae277fe17f585be17f7c7d9"
   },
-  "model/street_lamp_02": {
-    "name": "Street Lamp 02",
+  "model/street_lamp_01": {
+    "name": "Street Lamp 01",
     "authors": [
       "Josh Dean"
     ],
-    "source": "https://polyhaven.com/a/street_lamp_02",
+    "source": "https://polyhaven.com/a/street_lamp_01",
     "license": "CC0-1.0",
-    "use": "Lanterns along the paths",
-    "filesHash": "2128f871d76c756f6779cac3286443d21eb9b40f"
+    "use": "Lampposts along the paths",
+    "filesHash": "002d697fa195d73f627e82804612208853212519"
   },
   "model/tree_stump_01": {
     "name": "Tree Stump 01",

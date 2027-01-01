@@ -212,9 +212,9 @@ function lanterns(): Placement[] {
   const count = 9;
   for (let i = 0; i < count; i++) {
     const p = loopPoint((i + 0.25) / count);
-    list.push(at('street_lamp_02', p.x + p.outX * 1.7, p.z + p.outZ * 1.7, facing(p.x, p.z, LAWN.x, LAWN.z)));
+    list.push(at('street_lamp_01', p.x + p.outX * 1.7, p.z + p.outZ * 1.7, facing(p.x, p.z, LAWN.x, LAWN.z)));
   }
-  for (const z of [30, 40]) list.push(at('street_lamp_02', 2.2, z, -Math.PI / 2));
+  for (const z of [30, 40]) list.push(at('street_lamp_01', 2.2, z, -Math.PI / 2));
   return list;
 }
 

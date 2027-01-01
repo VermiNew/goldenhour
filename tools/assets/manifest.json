@@ -56,12 +56,12 @@
       "use": "Table and chairs by the plaza"
     },
     {
-      "id": "street_lamp_02",
+      "id": "street_lamp_01",
       "res": "1k",
       "maxTexture": 1024,
-      "use": "Lanterns along the paths",
       "simplify": 0.3,
-      "error": 0.004
+      "error": 0.004,
+      "use": "Lampposts along the paths"
     },
     {
       "id": "rock_moss_set_01",

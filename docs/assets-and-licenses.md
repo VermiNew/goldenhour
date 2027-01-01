@@ -53,7 +53,7 @@ required, we credit the authors anyway.
 | `shrub_04` | model | Flowerbed plants | Shrub 04: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/shrub_04) | CC0 1.0 |
 | `shrub_sorrel_01` | model | Pink flowers | Shrub Sorrel 01: Rico Cilliers | [Poly Haven](https://polyhaven.com/a/shrub_sorrel_01) | CC0 1.0 |
 | `stone_fire_pit` | model | Fire pit corner | Stone Fire Pit: Sebastian Platen | [Poly Haven](https://polyhaven.com/a/stone_fire_pit) | CC0 1.0 |
-| `street_lamp_02` | model | Lanterns along the paths | Street Lamp 02: Josh Dean | [Poly Haven](https://polyhaven.com/a/street_lamp_02) | CC0 1.0 |
+| `street_lamp_01` | model | Lampposts along the paths | Street Lamp 01: Josh Dean | [Poly Haven](https://polyhaven.com/a/street_lamp_01) | CC0 1.0 |
 | `tree_stump_01` | model | Tree stump in the grove | Tree Stump 01: Rob Tuytel | [Poly Haven](https://polyhaven.com/a/tree_stump_01) | CC0 1.0 |
 | `watering_can_metal_01` | model | Watering can by the planters | Watering Can Metal 01: Charles Nderitu | [Poly Haven](https://polyhaven.com/a/watering_can_metal_01) | CC0 1.0 |
 | `wooden_picnic_table` | model | Picnic table on the lawn | Wooden Picnic Table: Ulan Cabanilla | [Poly Haven](https://polyhaven.com/a/wooden_picnic_table) | CC0 1.0 |
