@@ -1,0 +1,120 @@
+/*
+  How a frame is drawn: the renderer, the sun's shadow, and the post-processing
+  chain (ambient occlusion, a soft glow, antialiasing, film-like tone mapping and
+  a gentle warm grade). All of it follows the graphics settings.
+*/
+import { N8AOPostPass } from 'n8ao';
+import {
+  BloomEffect,
+  BrightnessContrastEffect,
+  EffectComposer,
+  EffectPass,
+  HueSaturationEffect,
+  RenderPass,
+  SMAAEffect,
+  SMAAPreset,
+  ToneMappingEffect,
+  ToneMappingMode,
+  VignetteEffect,
+  type Effect,
+} from 'postprocessing';
+import * as THREE from 'three';
+import type { GraphicsSettings } from '../settings/graphics.ts';
+
+export interface Pipeline {
+  renderer: THREE.WebGLRenderer;
+  composer: EffectComposer;
+  apply(settings: GraphicsSettings): void;
+  resize(): void;
+  render(delta: number): void;
+}
+
+export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: false,
+    stencil: false,
+    depth: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Tone mapping happens in the post-processing chain, once, for the whole picture.
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  return renderer;
+}
+
+export function createPipeline(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.PerspectiveCamera,
+  settings: GraphicsSettings,
+): Pipeline {
+  let composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
+  let current = settings;
+
+  const build = (s: GraphicsSettings) => {
+    composer.dispose();
+    composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
+    composer.addPass(new RenderPass(scene, camera));
+
+    if (s.ambientOcclusion !== 'off') {
+      const { width, height } = renderer.getDrawingBufferSize(new THREE.Vector2());
+      const ao = new N8AOPostPass(scene, camera, width, height);
+      ao.configuration.gammaCorrection = false;
+      ao.configuration.aoRadius = 1.6;
+      ao.configuration.distanceFalloff = 0.8;
+      ao.configuration.intensity = 2.2;
+      ao.configuration.color = new THREE.Color(0.08, 0.06, 0.04);
+      ao.configuration.halfRes = s.ambientOcclusion === 'low';
+      ao.setQualityMode(s.ambientOcclusion === 'low' ? 'Performance' : 'Medium');
+      composer.addPass(ao);
+    }
+
+    const effects: Effect[] = [];
+    if (s.bloom > 0) {
+      effects.push(new BloomEffect({ intensity: s.bloom * 1.4, luminanceThreshold: 1.1, luminanceSmoothing: 0.35, mipmapBlur: true, radius: 0.72 }));
+    }
+    effects.push(new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }));
+    // A warm, slightly soft late-summer grade. Subtle on purpose.
+    effects.push(new HueSaturationEffect({ saturation: 0.06, hue: 0 }));
+    effects.push(new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.06 }));
+    effects.push(new VignetteEffect({ offset: 0.32, darkness: 0.42 }));
+    composer.addPass(new EffectPass(camera, ...effects));
+    if (s.antialiasing === 'smaa') composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
+  };
+
+  const resize = () => {
+    const canvas = renderer.domElement;
+    const width = canvas.clientWidth || window.innerWidth;
+    const height = canvas.clientHeight || window.innerHeight;
+    const ratio = Math.min(window.devicePixelRatio || 1, current.maxPixelRatio) * current.renderScale;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(width, height, false);
+    composer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  };
+
+  const apply = (s: GraphicsSettings) => {
+    current = s;
+    renderer.shadowMap.enabled = s.shadowMapSize > 0;
+    build(s);
+    resize();
+  };
+
+  apply(settings);
+
+  return {
+    renderer,
+    get composer() {
+      return composer;
+    },
+    apply,
+    resize,
+    render(delta: number) {
+      composer.render(delta);
+    },
+  };
+}

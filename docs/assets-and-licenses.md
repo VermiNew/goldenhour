@@ -23,6 +23,7 @@ what may be **redistributed in a public repository**, and add it through
 | [postprocessing](https://github.com/pmndrs/postprocessing) | Zlib | bloom, antialiasing, tone mapping, colour grading |
 | [n8ao](https://github.com/N8python/n8ao) | CC0 1.0 | ambient occlusion |
 | [@dgreenheck/ez-tree](https://github.com/dgreenheck/ez-tree) | MIT | procedural trees, including its bundled bark and leaf textures |
+| [@fontsource/atkinson-hyperlegible-next](https://fontsource.org/fonts/atkinson-hyperlegible-next), [-mono](https://fontsource.org/fonts/atkinson-hyperlegible-mono) | SIL Open Font License 1.1 | the interface font, bundled with the game |
 
 ## Third-party assets
 
@@ -57,9 +58,9 @@ required, we credit the authors anyway.
 | `watering_can_metal_01` | model | Watering can by the planters | Watering Can Metal 01: Charles Nderitu | [Poly Haven](https://polyhaven.com/a/watering_can_metal_01) | CC0 1.0 |
 | `wooden_picnic_table` | model | Picnic table on the lawn | Wooden Picnic Table: Ulan Cabanilla | [Poly Haven](https://polyhaven.com/a/wooden_picnic_table) | CC0 1.0 |
 | `brown_mud_leaves_01` | texture | Ground under trees and in the grove | Brown Mud Leaves 01: Rob Tuytel | [Poly Haven](https://polyhaven.com/a/brown_mud_leaves_01) | CC0 1.0 |
-| `forrest_ground_01` | texture | Soil under the lawn | Forest Ground 01: Rob Tuytel | [Poly Haven](https://polyhaven.com/a/forrest_ground_01) | CC0 1.0 |
 | `gravel_floor` | texture | Garden paths | Gravel Floor: Jenelle van Heerden, Matterfield | [Poly Haven](https://polyhaven.com/a/gravel_floor) | CC0 1.0 |
 | `grey_stone_path` | texture | Stone plaza by the pond | Grey Stone Path: Amal Kumar | [Poly Haven](https://polyhaven.com/a/grey_stone_path) | CC0 1.0 |
+| `leafy_grass` | texture | Lawn and meadow ground | Leafy Grass: Charlotte Baglioni | [Poly Haven](https://polyhaven.com/a/leafy_grass) | CC0 1.0 |
 <!-- assets:end -->
 
 ## Planned (checked, not in the repository yet)

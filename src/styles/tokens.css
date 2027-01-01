@@ -1,0 +1,25 @@
+/*
+  Design tokens. The values and their roles are described in docs/design-system.md;
+  this file is the source of truth for the numbers.
+*/
+:root {
+  --ink: #17130f;
+  --ink-2: #221c16;
+  --ink-3: #2f271f;
+  --text: #f4ece0;
+  --muted: #bdb09c;
+  --dim: #857866;
+  --honey: #e3a857;
+  --honey-2: #f2c88a;
+  --sage: #93b38c;
+  --rose: #d98b7b;
+
+  --panel: rgb(34 28 22 / 88%);
+  --radius-panel: 8px;
+  --radius-control: 6px;
+
+  --font: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
+
+  --fade: 200ms ease-out;
+}

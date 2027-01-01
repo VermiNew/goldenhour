@@ -37,3 +37,21 @@ Never copy a model or texture into `public/assets/` by hand. Add it to
 `tools/assets/manifest.json` and run `npm run assets`. The script downloads the
 source into `.cache/` (git-ignored), optimizes it and updates
 `docs/assets-and-licenses.md`, so the licence register never falls behind.
+
+## Looking at the garden
+
+- `?preset=low|medium|high|ultra` picks a graphics preset for the visit; `1`–`4` switch it live.
+- `?shot=0..5` starts at a fixed viewpoint, `?time=12.5` freezes the wind.
+- `npm run shots -- --preset=high --shots=0,1,3` takes screenshots of a running `npm run dev`
+  into `shots/` (git-ignored), and prints draw calls and triangles per frame. Set `CHROME=` to the
+  browser's path if it is not `/usr/bin/google-chrome`. Without a graphics card the browser draws in
+  software: about a minute per picture.
+
+## Pitfalls already found
+
+- `postprocessing` does the tone mapping: keep `renderer.toneMapping` at `NoToneMapping`, or the
+  picture is tone-mapped twice.
+- The background sky is HDR packed into an 8-bit JPEG (`tools/assets/build.mjs`, `packSky`). Its
+  decoding in `src/world/sky.ts` must use the same exposure as the manifest entry.
+- The wet-soil darkening in the ground shader is limited to the pond's surroundings; without that,
+  every dip of the meadow below the water level turned shiny.

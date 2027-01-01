@@ -243,16 +243,6 @@
     "use": "Ground under trees and in the grove",
     "filesHash": "7b74cea31de3b88001ff3bd7b8c01b88a7a58cf0"
   },
-  "texture/forrest_ground_01": {
-    "name": "Forest Ground 01",
-    "authors": [
-      "Rob Tuytel"
-    ],
-    "source": "https://polyhaven.com/a/forrest_ground_01",
-    "license": "CC0-1.0",
-    "use": "Soil under the lawn",
-    "filesHash": "ea3ef3539e362d9a9ffa409ecd467d08028569d5"
-  },
   "texture/gravel_floor": {
     "name": "Gravel Floor",
     "authors": [
@@ -273,5 +263,15 @@
     "license": "CC0-1.0",
     "use": "Stone plaza by the pond",
     "filesHash": "f79d3ec5a4c550b4cf7f0ce825564f4dca011317"
+  },
+  "texture/leafy_grass": {
+    "name": "Leafy Grass",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "source": "https://polyhaven.com/a/leafy_grass",
+    "license": "CC0-1.0",
+    "use": "Lawn and meadow ground",
+    "filesHash": "90fd49a21ddface404d32d9956c3a9f3ca8e0679"
   }
 }

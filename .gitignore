@@ -8,7 +8,7 @@ dist/
 .cache/
 
 # Screenshots from tools/shots
-shots/
+/shots/
 
 # OS and editor files
 .DS_Store

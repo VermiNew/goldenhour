@@ -4,7 +4,7 @@
     { "id": "kloppenheim_06_puresky", "env": "1k", "sky": "4k", "skyWidth": 4096, "exposure": 0.85, "use": "Golden hour sky and image-based lighting" }
   ],
   "textures": [
-    { "id": "forrest_ground_01", "res": "2k", "size": 1024, "use": "Soil under the lawn" },
+    { "id": "leafy_grass", "res": "2k", "size": 1024, "use": "Lawn and meadow ground" },
     { "id": "gravel_floor", "res": "2k", "size": 1024, "use": "Garden paths" },
     { "id": "brown_mud_leaves_01", "res": "2k", "size": 1024, "use": "Ground under trees and in the grove" },
     { "id": "grey_stone_path", "res": "2k", "size": 1024, "use": "Stone plaza by the pond" }

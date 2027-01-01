@@ -1,0 +1,126 @@
+/*
+  Graphics presets, like in any ordinary game: Niskie, Średnie, Wysokie, Ultra.
+  Each preset is a full set of values; "custom" keeps whatever the player set.
+  Targets (docs/vision.md): Ultra stays smooth on an i5-4590 + GTX 1050 Ti,
+  Niskie on a laptop with integrated graphics.
+*/
+export type PresetName = 'low' | 'medium' | 'high' | 'ultra';
+
+export interface GraphicsSettings {
+  preset: PresetName | 'custom';
+  /** Fraction of the window's pixels the scene is drawn at (before the device pixel ratio cap). */
+  renderScale: number;
+  /** Highest device pixel ratio used, so 4K laptop screens do not draw 4× the pixels. */
+  maxPixelRatio: number;
+  /** Side of the sun's shadow map in texels; 0 turns shadows off. */
+  shadowMapSize: 0 | 1024 | 2048 | 4096;
+  /** Width of the area around the visitor that gets sun shadows, metres. */
+  shadowArea: number;
+  ambientOcclusion: 'off' | 'low' | 'high';
+  antialiasing: 'off' | 'smaa';
+  /** Glow strength 0..1. Kept low by default: strong glow washes out faces and the sky. */
+  bloom: number;
+  /** Tufts of grass (three blades each) drawn around the visitor. 0 leaves the lawn as a painted ground. */
+  grassBlades: number;
+  /** Radius around the visitor that has real grass blades, metres. */
+  grassRadius: number;
+  /** How far the camera sees before the haze takes over, metres. */
+  viewDistance: number;
+  /** Texture resolution for the ground. */
+  groundTextureSize: 512 | 1024;
+  anisotropy: number;
+  fov: number;
+}
+
+export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset' | 'fov' | 'bloom'>> = {
+  low: {
+    renderScale: 0.75,
+    maxPixelRatio: 1,
+    shadowMapSize: 1024,
+    shadowArea: 40,
+    ambientOcclusion: 'off',
+    antialiasing: 'off',
+    grassBlades: 0,
+    grassRadius: 0,
+    viewDistance: 260,
+    groundTextureSize: 512,
+    anisotropy: 2,
+  },
+  medium: {
+    renderScale: 1,
+    maxPixelRatio: 1,
+    shadowMapSize: 2048,
+    shadowArea: 60,
+    ambientOcclusion: 'low',
+    antialiasing: 'smaa',
+    grassBlades: 30_000,
+    grassRadius: 14,
+    viewDistance: 340,
+    groundTextureSize: 1024,
+    anisotropy: 4,
+  },
+  high: {
+    renderScale: 1,
+    maxPixelRatio: 1.25,
+    shadowMapSize: 4096,
+    shadowArea: 80,
+    ambientOcclusion: 'high',
+    antialiasing: 'smaa',
+    grassBlades: 70_000,
+    grassRadius: 20,
+    viewDistance: 420,
+    groundTextureSize: 1024,
+    anisotropy: 8,
+  },
+  ultra: {
+    renderScale: 1,
+    maxPixelRatio: 1.5,
+    shadowMapSize: 4096,
+    shadowArea: 100,
+    ambientOcclusion: 'high',
+    antialiasing: 'smaa',
+    grassBlades: 130_000,
+    grassRadius: 27,
+    viewDistance: 480,
+    groundTextureSize: 1024,
+    anisotropy: 16,
+  },
+};
+
+export const DEFAULT_BLOOM = 0.3;
+export const DEFAULT_FOV = 60;
+
+export function presetSettings(name: PresetName): GraphicsSettings {
+  return { ...PRESETS[name], preset: name, bloom: DEFAULT_BLOOM, fov: DEFAULT_FOV };
+}
+
+const STORAGE_KEY = 'goldenhour.graphics';
+
+export function loadGraphics(fallback: PresetName): GraphicsSettings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<GraphicsSettings>;
+      const base = presetSettings(saved.preset && saved.preset !== 'custom' ? saved.preset : fallback);
+      return { ...base, ...saved };
+    }
+  } catch {
+    // Storage can be unavailable (private mode) or hold something unreadable: use the preset.
+  }
+  return presetSettings(fallback);
+}
+
+export function saveGraphics(settings: GraphicsSettings): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Not fatal: the setting lasts for this session only.
+  }
+}
+
+export const PRESET_LABELS: Record<PresetName, string> = {
+  low: 'Niskie',
+  medium: 'Średnie',
+  high: 'Wysokie',
+  ultra: 'Ultra',
+};
