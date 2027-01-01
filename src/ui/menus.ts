@@ -9,7 +9,7 @@
   keyboard use (Tab, arrows, Enter, Esc).
 */
 import { GESTURES, type Gesture } from '../avatar/avatar.ts';
-import { FRAME_BUDGET_MS, PART_LABELS, SPIKE_BUDGET_MS, describe, type BenchmarkResult, type Part } from '../render/benchmark.ts';
+import { CPU_BUDGET_MS, FRAME_BUDGET_MS, PART_LABELS, SPIKE_BUDGET_MS, describe, verdict, type BenchmarkResult, type Part } from '../render/benchmark.ts';
 import { PRESET_LABELS, type PresetName } from '../settings/graphics.ts';
 import { NAME_LIMIT, cleanName } from '../settings/preferences.ts';
 
@@ -346,12 +346,6 @@ export function createBenchmarkScreen(actions: { run: () => void; cancel: () => 
       }
     });
   }
-  const verdict = (frame: number, worst: number, late: number | null) =>
-    frame <= FRAME_BUDGET_MS && worst <= SPIKE_BUDGET_MS && (late === null || late < 0.05)
-      ? 'z zapasem'
-      : frame <= 16.7 && worst <= 20
-        ? 'bez zapasu'
-        : 'za ciężko';
   return {
     ...screen,
     get isOpen() {
@@ -389,7 +383,7 @@ export function createBenchmarkScreen(actions: { run: () => void; cancel: () => 
       for (const [name, p] of Object.entries(r.presets)) {
         const walk = p.walk ? `${Math.round(p.walk.fps)} kl./s${p.walk.late > 0.005 ? `, ${(p.walk.late * 100).toFixed(0)}% spóźn.` : ''}` : '—';
         rows.push(
-          `<tr${name === r.recommended ? ' class="bench__best"' : ''}><th>${PRESET_LABELS[name as PresetName]}</th><td>${fmt(p.frame.median)}</td><td>${fmt(p.frame.worst)}</td><td>${p.gpu ? fmt(p.gpu.median) : '—'}</td><td>${fmt(p.cpu.median)}</td><td>${walk}</td><td class="bench__verdict">${verdict(p.frame.median, p.frame.worst, p.walk?.late ?? null)}</td></tr>`,
+          `<tr${name === r.recommended ? ' class="bench__best"' : ''}><th>${PRESET_LABELS[name as PresetName]}</th><td>${fmt(p.frame.median)}</td><td>${fmt(p.frame.worst)}</td><td>${p.gpu ? fmt(p.gpu.median) : '—'}</td><td>${fmt(p.cpu.median)}</td><td>${walk}</td><td class="bench__verdict">${verdict(p)}</td></tr>`,
         );
       }
       q('.bench__presets').innerHTML = rows.join('');
@@ -405,7 +399,7 @@ export function createBenchmarkScreen(actions: { run: () => void; cancel: () => 
       const parts = Object.entries(r.parts).sort((a, b) => b[1] - a[1]);
       q('.bench__parts-title').textContent = parts.length ? `Ile kosztuje każda część (${PRESET_LABELS[r.partsOf]})` : '';
       q('.bench__parts').innerHTML = parts.map(([part, v]) => `<tr><th>${PART_LABELS[part as Part]}</th><td>${fmt(v)}</td></tr>`).join('');
-      q('.bench__advice').textContent = `Zalecam: ${PRESET_LABELS[r.recommended]}. Tak ogród zostawia zapas na kamerę, głos i przeglądarkę: zwykła klatka do ${FRAME_BUDGET_MS} ms, najgorsze do ${SPIKE_BUDGET_MS} ms z 16,7 ms, które ma klatka przy 60 kl./s.`;
+      q('.bench__advice').textContent = `Zalecam: ${PRESET_LABELS[r.recommended]}. Tak ogród zostawia zapas na kamerę, głos i przeglądarkę: karta zwykle do ${FRAME_BUDGET_MS} ms, najwyżej ${SPIKE_BUDGET_MS} ms z 16,7 ms, które ma klatka przy 60 kl./s, a procesor do ${CPU_BUDGET_MS} ms.`;
       q('.bench__meta').textContent = `Karta: ${r.gpu}. Obraz ${r.resolution}, ekran ${r.refreshHz} Hz.${Object.values(r.presets).some(p => p.gpu) ? '' : ' Ta przeglądarka nie pozwala zmierzyć czasu samej karty.'}`;
       q<HTMLButtonElement>('[data-act="apply"]').focus();
     },

@@ -66,7 +66,9 @@ All notable changes to Goldenhour are written here. The format follows
   each with its own light (golden hour, afternoon, rain, noon, fog at dawn, overcast, night with lamps),
   with the usual frame and the worst 5%, the graphics card's own time (where the browser allows it) and the
   processor's; then what grass, trees, shadows, effects and the pond's reflection cost in every place; then
-  a walk through every place at the screen's own pace, counting late frames. It recommends a preset that
+  a walk through every place at the screen's own pace, counting frames that miss 60 per second (also on
+  144 or 200 Hz screens). Presets are judged by the graphics card's own time, as the processor prepares the
+  next frame meanwhile, with a separate limit for the processor; the breakdown is always for Wysokie. It recommends a preset that
   leaves room for the webcam body tracking, lists the places from the heaviest, copies the results to send,
   and can be stopped with Przerwij or Esc. On the first visit a short version runs behind the loading
   screen and picks the preset.

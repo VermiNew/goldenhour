@@ -762,7 +762,8 @@ async function start(): Promise<void> {
     // During the test settings are tried, not saved.
     applySettings: next => applySettings(next, false),
     without(part: Part, off) {
-      if (part === 'grass') grass.mesh.visible = !off;
+      // Back on means back to what the preset has (Niskie has no grass at all).
+      if (part === 'grass') grass.mesh.visible = !off && settings.grassBlades > 0;
       else if (part === 'trees') treeSet.group.visible = !off;
       else if (part === 'shadows') renderer.shadowMap.enabled = !off && settings.shadowMapSize > 0;
       else if (part === 'effects') plainRender = off;

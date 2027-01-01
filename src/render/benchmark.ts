@@ -19,17 +19,41 @@
      (a visible stutter).
 
   The garden must leave room for the browser, the webcam body tracking and
-  voice, so a preset fits when its usual frame needs at most 10 ms of the
-  16.7 ms a 60 Hz frame has, and its worst frames at most 13 ms.
+  voice, so a preset fits when the graphics card's usual frame needs at most
+  10 ms of the 16.7 ms a 60 Hz frame has, its worst frames at most 13 ms, the
+  processor at most 6 ms, and walking misses 60 frames a second less than 5%
+  of the time (see fits()).
 */
 import type { GraphicsSettings, PresetName } from '../settings/graphics.ts';
 import { PRESET_LABELS, presetSettings } from '../settings/graphics.ts';
 import type { WeatherName } from '../ui/sky-panel.ts';
 
-/** The usual frame (median) may take this much of a 60 Hz frame; the rest is for tracking, voice and the browser. */
+/**
+  The graphics card's usual frame (median) may take this much of a 60 Hz frame; the rest is for the
+  webcam body tracking, voice and the browser. In the game the processor prepares the next frame while
+  the card draws this one, so the card's time is what limits the frame rate; the processor has its own,
+  separate limit (CPU_BUDGET_MS), since the body tracking will run on the processor.
+*/
 export const FRAME_BUDGET_MS = 10;
-/** The worst 5% of frames may take this much. */
+/** The worst 5% of frames may take this much of the card's time. */
 export const SPIKE_BUDGET_MS = 13;
+/** The processor's usual share of a frame (drawing calls, animation, the world). */
+export const CPU_BUDGET_MS = 6;
+/** What "in time" means while walking: 60 frames a second, whatever the screen's own refresh. */
+const TARGET_FRAME_MS = 1000 / 60;
+
+/** Whether a preset leaves room: judged by the card's time where the browser measures it. */
+export function fits(p: PresetResult): boolean {
+  const card = p.gpu ?? p.frame;
+  return card.median <= FRAME_BUDGET_MS && card.worst <= SPIKE_BUDGET_MS && p.cpu.median <= CPU_BUDGET_MS && (!p.walk || p.walk.late < 0.05);
+}
+
+/** A few words for the results table. */
+export function verdict(p: PresetResult): string {
+  if (fits(p)) return 'z zapasem';
+  const card = p.gpu ?? p.frame;
+  return card.median <= TARGET_FRAME_MS && (!p.walk || p.walk.fps >= 58) ? 'płynnie, bez zapasu' : 'za ciężko';
+}
 
 /** A place (one of the fixed viewpoints) with its light. */
 export interface BenchScene {
@@ -92,7 +116,7 @@ export interface Stat {
 export interface Walk {
   /** Frames per second while walking, at the screen's own pace. */
   fps: number;
-  /** Share of frames that came late (more than 1.5 screen refreshes after the one before). */
+  /** Share of frames that came late: more than 1.5 × 1/60 s after the one before (or 1.5 refreshes of a slower screen). */
   late: number;
 }
 
@@ -207,7 +231,8 @@ export async function runBenchmark(h: BenchmarkHooks, current: GraphicsSettings,
   const WARM = short ? 1 : quick ? 4 : 20;
   const PART_FRAMES = short ? 2 : 60;
   const WALK_SECONDS = short ? 1 : 2.5;
-  const partsOf: PresetName = current.preset === 'custom' ? current.base : current.preset;
+  // The breakdown is for Wysokie: the preset the garden is tuned to fit, whatever is chosen now.
+  const partsOf: PresetName = 'high';
   const withCurrent = (name: PresetName): GraphicsSettings => ({
     ...presetSettings(name),
     // Automatic resolution off while measuring: every preset at its own, fixed resolution.
@@ -310,13 +335,17 @@ export async function runBenchmark(h: BenchmarkHooks, current: GraphicsSettings,
         h.setScene(scene, 0, light);
         const full = { total: [] as number[], cpu: [] as number[], gpu: [] as number[] };
         await held(PART_FRAMES, short ? 1 : 15, full);
+        await timer.flush(h.nextFrame);
+        // The card's own time where measured: it changes far less from frame to frame than the whole.
+        const cost = (m: typeof full) => (m.gpu.length >= m.total.length * 0.5 ? quantile(m.gpu, 0.5) : quantile(m.total, 0.5));
         for (const part of Object.keys(PART_LABELS) as Part[]) {
           label = `${scene.label} · bez: ${PART_LABELS[part]}`;
           h.without(part, true);
           const less = { total: [] as number[], cpu: [] as number[], gpu: [] as number[] };
           await held(PART_FRAMES, short ? 1 : 10, less);
+          await timer.flush(h.nextFrame);
           h.without(part, false);
-          sums.set(part, (sums.get(part) ?? 0) + Math.max(0, quantile(full.total, 0.5) - quantile(less.total, 0.5)));
+          sums.set(part, (sums.get(part) ?? 0) + Math.max(0, cost(full) - cost(less)));
         }
       }
       for (const part of Object.keys(PART_LABELS) as Part[]) parts[part] = (sums.get(part) ?? 0) / scenes.length;
@@ -339,6 +368,8 @@ export async function runBenchmark(h: BenchmarkHooks, current: GraphicsSettings,
       }
       const refresh = quantile(ticks, 0.5) || 1000 / 60;
       refreshHz = Math.round(1000 / refresh);
+      // A 200 Hz screen refreshes every 5 ms; a frame is late only when it misses 60 frames a second.
+      const lateAfter = Math.max(refresh, TARGET_FRAME_MS) * 1.5;
       for (const name of order) {
         h.applySettings(withCurrent(name));
         await h.nextFrame();
@@ -363,7 +394,7 @@ export async function runBenchmark(h: BenchmarkHooks, current: GraphicsSettings,
               const interval = previous ? now - previous : refresh;
               if (previous) {
                 frames++;
-                if (interval > refresh * 1.5) lateCount++;
+                if (interval > lateAfter) lateCount++;
               }
               previous = now;
               const dt = Math.min(interval, 100) / 1000;
@@ -388,9 +419,7 @@ export async function runBenchmark(h: BenchmarkHooks, current: GraphicsSettings,
     let recommended: PresetName = 'low';
     for (const name of order) {
       const r = presets[name];
-      if (!r) continue;
-      const smooth = !r.walk || r.walk.late < 0.05;
-      if (r.frame.median <= FRAME_BUDGET_MS && r.frame.worst <= SPIKE_BUDGET_MS && smooth) recommended = name;
+      if (r && fits(r)) recommended = name;
     }
 
     const canvas = h.gl.canvas as HTMLCanvasElement;
