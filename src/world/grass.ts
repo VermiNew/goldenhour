@@ -115,6 +115,10 @@ export function createGrass(masks: GroundMasks, sunDirection: THREE.Vector3, sun
       // The lamps reach the grass baked (lamplight.ts), not as real lights.
       .replace('#include <lights_fragment_begin>', lightsWithoutPointLights())
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${lampLight('vWorldPositionGrass.xz')}`)
+      // Seen from behind, three turns a double-sided face's normal right round, so a blade's
+      // normal (mostly the sky's) pointed into the ground and the blade went black: dark clumps
+      // from above, black blades up close. Only the blade's face turns round; up stays up.
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', GRASS_BACK_FACE))
       .replace('#include <map_fragment>', 'diffuseColor.rgb = vGrassColor;')
       .replace('#include <aomap_fragment>', GRASS_FRAGMENT_LIGHT);
   };
@@ -191,7 +195,11 @@ float groundY = texture2D(uHeight, muv).r;
 bool insideDetail = all(greaterThan(muv, vec2(0.002))) && all(lessThan(muv, vec2(0.998)));
 
 float gDist = length(worldXZ - uCamera);
-float keep = step(aRand.w, gmask.a) * (insideDetail ? 1.0 : 0.0);
+// Thins out over the last 12 m before the edge of the detail square, so the meadow does not end
+// in a straight line where the painted lawn takes over (seen from the forest side).
+vec2 toEdge = min(muv, 1.0 - muv) * uDetailSize;
+float edgeThin = smoothstep(0.0, 12.0, min(toEdge.x, toEdge.y));
+float keep = step(aRand.w, gmask.a * edgeThin) * (insideDetail ? 1.0 : 0.0);
 float fade = 1.0 - smoothstep(uRadius * 0.72, uRadius, gDist);
 
 // Taller, wilder grass away from the mown lawn; a slow noise makes soft patches.
@@ -246,11 +254,12 @@ vec3 roundN = normalize(faceN + vec3(across.x, 0.0, across.y) * gSide * 1.2);
 vec3 objectNormal = normalize(mix(roundN, vec3(0.0, 1.0, 0.0), 0.68));
 
 // Colour: dark at the root, warm light green at the tip; a few dry, straw-coloured blades.
-vec3 rootC = vec3(0.042, 0.072, 0.017);
+// Not much darker than the ground it grows from: darker roots read as black specks from above.
+vec3 rootC = vec3(0.058, 0.094, 0.026);
 // Little red in the greens: the low orange sun already warms them a lot.
 vec3 tipC = mix(vec3(0.075, 0.2, 0.045), vec3(0.115, 0.235, 0.05), patchNoise);
 // The meadow is a deeper, cooler green than the mown lawn, with only a few dry stems.
-tipC = mix(tipC, vec3(0.03, 0.115, 0.042), wild * 0.85);
+tipC = mix(tipC, vec3(0.058, 0.165, 0.055), wild * 0.85);
 float dry = smoothstep(0.92, 1.0, aRand.w) * 0.7 + wild * (0.02 + 0.1 * gNoise(worldXZ * 0.09 + 9.0));
 tipC = mix(tipC, vec3(0.3, 0.28, 0.11), dry);
 tipC *= 0.85 + 0.3 * gHash(home * 17.0);
@@ -268,13 +277,21 @@ varying vec3 vWorldPositionGrass;
 varying float vGrassShade;
 `;
 
+const GRASS_BACK_FACE = /* glsl */ `
+{
+  vec3 upView = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  float up = dot(normal, upView);
+  normal = normalize((normal - up * upView) * faceDirection + up * upView);
+}
+`;
+
 /*
   Light through the blades: when the visitor looks towards the low sun, the tips
   glow. Added where three.js applies ambient occlusion, so it stays after shading.
 */
 const GRASS_FRAGMENT_LIGHT = /* glsl */ `
 {
-  float rootShade = mix(0.35, 1.0, smoothstep(0.0, 0.6, vBladeY));
+  float rootShade = mix(0.55, 1.0, smoothstep(0.0, 0.6, vBladeY));
   reflectedLight.indirectDiffuse *= rootShade * vGrassShade;
   reflectedLight.directDiffuse *= mix(0.55, 1.0, rootShade) * mix(1.0, vGrassShade, 0.3);
   // Thin blades barely mirror the sky; without this the meadow turns a pale, washed-out straw colour.

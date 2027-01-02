@@ -128,3 +128,9 @@ relative to the garment's average. To check a mask, overlay it on the body textu
   whole refreshes (on 200 Hz: 15 ms, so 67 fps). `main.ts` keeps a schedule (`nextDue`) instead.
 - Under SwiftShader one frame takes ~250 ms and the game caps a step at 0.1 s, so anything measured per
   frame there (camera jumps) shows 6× bigger steps than on a real card; judge by metres per second.
+- A double-sided material in three turns the whole normal round on back faces. For grass, whose
+  normal is mostly the sky's, that points the back of every blade into the ground and it goes black;
+  `grass.ts` swaps in its own line for `normal *= faceDirection` (only the face turns, up stays up).
+- The far lawn colour in the ground shader (`GRASS_FAR_COLOR`, `MEADOW_FAR_COLOR` in `terrain.ts`) has
+  to follow the blade colours in `grass.ts`: change one, change the other, or a disc shows round the
+  visitor where the blades end.

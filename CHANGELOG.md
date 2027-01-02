@@ -144,6 +144,15 @@ All notable changes to Goldenhour are written here. The format follows
   stay on the seat until the recording lifts them off.
 - A short stutter the first time something came into view (a table, a far model, rain): the loading
   screen now prepares the shaders of hidden things too.
+- Black grass: seen from behind, a blade's light came from the ground (three turns a double-sided
+  face's normal right round), so the meadow had dark clumps from above and black blades up close.
+  Blade roots are a little lighter too.
+- The meadow's grass round the visitor was a dark disc on a brighter field: the far ground used the mown
+  lawn's colour everywhere. The meadow now has its own, and the grass thins out before the edge of the
+  detail area instead of ending in a straight line.
+- Standing among the pond's stones with the feet in the water: the ground must now be 0.22 m above the
+  water, so the character stops half a metre or more from the waterline.
+- Walking half into bushes: they are now solid as wide as their crown.
 - The 60 frames per second limit gave 67 on a 200 Hz screen (a frame every 15 ms); frames are now due on
   a fixed schedule, so the average is exactly the limit on any screen.
 - Sitting on a bench put the legs through the seat: the seat was taken as 0.45 m high (the model's planks

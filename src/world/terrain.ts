@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { LAMP_PARS, lampLight, lampUniforms, lightsWithoutPointLights } from './lamplight.ts';
 import { loadArrayTexture } from '../core/textures.ts';
 import type { GraphicsSettings } from '../settings/graphics.ts';
-import { DETAIL_SIZE, FLOWERBEDS, GROVE, HILL, PATHS, PLAZA, POND, TERRAIN_SIZE, placements, pondDistance, type TreeSpot } from './layout.ts';
+import { DETAIL_SIZE, FLOWERBEDS, GROVE, HILL, LAWN, PATHS, PLAZA, POND, TERRAIN_SIZE, placements, pondDistance, type TreeSpot } from './layout.ts';
 import { clamp01, fbm, lerp, smoothstep } from './noise.ts';
 
 // ---------------------------------------------------------------- Height
@@ -308,6 +308,12 @@ export interface Terrain {
 
 /** Average colour of the grass blades, so the far lawn matches the near one. */
 export const GRASS_FAR_COLOR = new THREE.Color(0.115, 0.19, 0.04);
+/**
+  The same for the meadow beyond the mown lawn, whose blades are a deeper, cooler green
+  (grass.ts): with the lawn's colour there, the grass round the visitor was a dark disc on a
+  brighter field.
+*/
+export const MEADOW_FAR_COLOR = new THREE.Color(0.076, 0.156, 0.046);
 
 export async function createTerrain(masks: GroundMasks, settings: GraphicsSettings): Promise<Terrain> {
   const size = settings.groundTextureSize;
@@ -328,6 +334,7 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
     uNormalArr: { value: normal },
     uArmArr: { value: arm },
     uGrassFar: { value: GRASS_FAR_COLOR },
+    uMeadowFar: { value: MEADOW_FAR_COLOR },
     uWaterLevel: { value: POND.level },
     grassRadius: { value: settings.grassRadius },
     wetness: { value: 0 },
@@ -342,6 +349,8 @@ export async function createTerrain(masks: GroundMasks, settings: GraphicsSettin
       uNormalArr: uniforms.uNormalArr,
       uArmArr: uniforms.uArmArr,
       uGrassFar: uniforms.uGrassFar,
+      uMeadowFar: uniforms.uMeadowFar,
+      uLawn: { value: new THREE.Vector4(LAWN.x, LAWN.z, LAWN.rx, LAWN.rz) },
       uWaterLevel: uniforms.uWaterLevel,
       uGrassRadius: uniforms.grassRadius,
       uWetness: uniforms.wetness,
@@ -389,6 +398,8 @@ uniform sampler2DArray uColorArr;
 uniform sampler2DArray uNormalArr;
 uniform sampler2DArray uArmArr;
 uniform vec3 uGrassFar;
+uniform vec3 uMeadowFar;
+uniform vec4 uLawn;
 uniform float uWaterLevel;
 uniform float uWetness;
 uniform float uGrassRadius;
@@ -465,7 +476,9 @@ if (wL > 0.001) {
 // Lawn: under the blades the soil turns green and dark; beyond them it becomes the grass colour.
 float cover = gm.a * (1.0 - wG) * (1.0 - wS);
 float farGrass = uGrassRadius > 0.0 ? smoothstep(uGrassRadius * 0.5, uGrassRadius * 0.95, gdist) : 1.0;
-vec3 grassTone = uGrassFar * (0.78 + 0.44 * macro);
+// Lawn or meadow, exactly where the blades change (grass.ts: wild).
+float wildGround = smoothstep(1.2, 1.8, length((gp - uLawn.xy) / uLawn.zw));
+vec3 grassTone = mix(uGrassFar, uMeadowFar, wildGround) * (0.78 + 0.44 * macro);
 // The texture keeps its detail as brightness only, so the lawn reads green, not straw-coloured.
 float groundLuma = dot(groundAlbedo, vec3(0.2126, 0.7152, 0.0722));
 vec3 lawnTone = grassTone * (0.45 + 2.6 * groundLuma);

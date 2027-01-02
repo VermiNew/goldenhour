@@ -41,7 +41,7 @@ import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
 import { createGrass } from './world/grass.ts';
-import { SPAWN, placements, pondDistance, seats, trees, walkable } from './world/layout.ts';
+import { POND, SPAWN, placements, pondDistance, seats, trees, walkable } from './world/layout.ts';
 import { createProps } from './world/props.ts';
 import { createRain } from './world/rain.ts';
 import { createLife } from './world/life.ts';
@@ -188,7 +188,9 @@ async function start(): Promise<void> {
   avatar.setClothes(storedClothes(avatar.entry.id));
   scene.add(avatar.root);
   const colliders: Collider[] = [
-    ...spots.map(t => ({ x: t.x, z: t.z, r: t.preset.startsWith('Bush') ? 0.7 : 0.22 + t.height * 0.018 })),
+    // Trees by their trunk; bushes by their crown (about 0.38 of their height across the middle),
+    // or the character walks half into the leaves.
+    ...spots.map(t => ({ x: t.x, z: t.z, r: t.preset.startsWith('Bush') ? t.height * 0.38 : 0.22 + t.height * 0.018 })),
     // Things you cannot walk through, as circles (SOLID).
     ...placements()
       .filter(p => p.model in SOLID)
@@ -211,7 +213,14 @@ async function start(): Promise<void> {
     prompt.toggleAttribute('data-shown', p !== null);
   };
   // The pond and the forest ring are the garden's edges: there the way is blocked (and you slide along).
-  const player = createPlayer(camera, canvas, avatar, colliders, (x, z) => pondDistance(x, z) < 0.35 || !walkable(x, z), seats(), showPrompt);
+  // At the pond the ground must stand at least 0.22 m above the water, so the character stops half a
+  // metre or more from the waterline and its feet stay dry (the pond's outline alone let it stand
+  // among the rocks with its feet in the water).
+  const shoreBlocked = (x: number, z: number) => {
+    const d = pondDistance(x, z);
+    return d < 0.35 || (d < 3 && heightAt(x, z) < POND.level + 0.22);
+  };
+  const player = createPlayer(camera, canvas, avatar, colliders, (x, z) => shoreBlocked(x, z) || !walkable(x, z), seats(), showPrompt);
   const forcedSpeed = params.has('speed') ? Number(params.get('speed')) : null;
   if (params.has('eyes-closed')) avatar.holdEyesClosed(true);
   if (params.has('top') || params.has('bottom')) {
