@@ -167,9 +167,13 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
     mesh.receiveShadow = true;
     // Skinned meshes move far from their bind-pose bounds; the character is always near the camera anyway.
     mesh.frustumCulled = false;
-    const material = (mesh.material as THREE.MeshStandardMaterial).clone();
+    let material = (mesh.material as THREE.MeshStandardMaterial).clone();
     if (material.alphaTest > 0) {
-      // Hair and eyelashes.
+      // Hair and eyelashes: strands are cards, and a card seen edge-on (the top of the head from
+      // above) reflected the bright sky as white streaks. Hair barely reflects: almost no specular.
+      const hair = new THREE.MeshPhysicalMaterial({ name: material.name, map: material.map, color: material.color, roughness: 1, metalness: 0, specularIntensity: 0.1 });
+      material.dispose();
+      material = hair;
       material.alphaTest = 0.45;
       material.side = THREE.DoubleSide;
     }
@@ -198,8 +202,13 @@ export async function loadAvatar(entry: CatalogEntry, catalog: Catalog): Promise
   const actions = new Map<string, THREE.AnimationAction>();
   const rootMotion = new Map<string, { times: number[]; xz: number[] }>();
   let seatedHipY = restHipY * 0.66;
+  // One scale for every recording: this character's hips over the recorded person's hips when
+  // standing. (Each recording's own first frame was used before, so the sitting ones, which start
+  // seated, were stretched half again: hips a third of a metre too high while seated, and a jump
+  // whenever sitting blended with anything else.)
+  const standingClip = moves.animations.find(a => a.name === 'idle');
+  const recordedHipY = standingClip ? firstHipY(standingClip) : restHipY;
   for (const source of moves.animations) {
-    const recordedHipY = firstHipY(source);
     const tracks: THREE.KeyframeTrack[] = [];
     for (const track of source.tracks) {
       const [node, property] = splitTrack(track.name);

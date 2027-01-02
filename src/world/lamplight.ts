@@ -17,10 +17,13 @@
 import * as THREE from 'three';
 import { DETAIL_SIZE } from './layout.ts';
 
-/** The real lamp lights: candela at full night, range in metres, colour. */
+/**
+  The real lamp lights: candela at full night, range in metres, colour. A warm, yellowish white: a
+  deep orange mixed with the blue of the night sky's light turned the gravel pink.
+*/
 export const LAMP_INTENSITY = 22;
 export const LAMP_RANGE = 18;
-export const LAMP_COLOR = new THREE.Color().setRGB(1.0, 0.66, 0.36, THREE.SRGBColorSpace);
+export const LAMP_COLOR = new THREE.Color().setRGB(1.0, 0.8, 0.55, THREE.SRGBColorSpace);
 
 /** The soft glow around each lamp's foot: how far (m), and how strong next to the brightest spot. */
 const LAMP_GLOW_RADIUS = 10;

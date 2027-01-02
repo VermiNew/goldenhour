@@ -242,6 +242,7 @@ export async function createSky(renderer: THREE.WebGLRenderer, initialTime = DEF
     uMix: { value: 0 },
     uCloud: { value: 0 },
     uTint: { value: new THREE.Color(1, 1, 1) },
+    uNight: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
     name: 'Sky',
@@ -267,6 +268,7 @@ export async function createSky(renderer: THREE.WebGLRenderer, initialTime = DEF
       uniform float uMix;
       uniform float uCloud;
       uniform vec3 uTint;
+      uniform float uNight;
       varying vec3 vDir;
       vec3 srgbToLinear(vec3 c) {
         return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
@@ -282,7 +284,13 @@ export async function createSky(renderer: THREE.WebGLRenderer, initialTime = DEF
         vec3 c = unpack(uSkyA, d, uDeltaA, uScaleA);
         if (uMix > 0.001) c = mix(c, unpack(uSkyB, d, uDeltaB, uScaleB), uMix);
         if (uCloud > 0.001) c = mix(c, unpack(uSkyC, d, uDeltaC, uScaleC), uCloud);
-        gl_FragColor = vec4(c * uTint, 1.0);
+        c *= uTint;
+        // Night: the photos are long exposures, bright as dusk. What you see of the sky is dimmed
+        // further (the light it gives the garden is not: that is the environment), and the moon's
+        // peak is softened, or it glares through the bloom like a second sun.
+        c *= mix(1.0, 0.38, uNight);
+        c = mix(c, c / (1.0 + c / 1.5), uNight);
+        gl_FragColor = vec4(c, 1.0);
       }
     `,
     side: THREE.BackSide,
@@ -347,6 +355,8 @@ export async function createSky(renderer: THREE.WebGLRenderer, initialTime = DEF
     const tb = b.tint ?? NO_TINT;
     tint.setRGB(THREE.MathUtils.lerp(ta[0], tb[0], s), THREE.MathUtils.lerp(ta[1], tb[1], s), THREE.MathUtils.lerp(ta[2], tb[2], s));
     uniforms.uTint.value.copy(tint);
+    // How much of night it is, by the real sun: from nautical dusk on.
+    uniforms.uNight.value = 1 - THREE.MathUtils.smoothstep(sunElevationAt(time), -12, -3);
     // The real sun's height, for lamps: night keyframes follow the moon, so derive it from the clock.
     state.sunElevation = sunElevationAt(time);
     state.azimuth = worldAzimuth(state.bearing);

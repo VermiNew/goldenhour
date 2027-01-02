@@ -20,10 +20,62 @@ import { DEFAULT_CONTROLS, type ControlSettings } from '../settings/preferences.
 import { TERRAIN_SIZE, type Seat } from '../world/layout.ts';
 import { heightAt } from '../world/terrain.ts';
 
+/**
+  Something solid, seen from above: a circle (`r`) or a rectangle (`hx`, `hz`: half its width and
+  depth, turned by `yaw` like the object it stands for). `h` is how tall it is: the camera looks over
+  anything lower than the line to it (benches, tables, stones), so it only pulls in for trunks and
+  bushes. `camera: false` leaves it out for the camera altogether (thin lamp posts: pulling in for
+  those put the camera in the character's face).
+*/
 export interface Collider {
   x: number;
   z: number;
-  r: number;
+  r?: number;
+  hx?: number;
+  hz?: number;
+  yaw?: number;
+  h?: number;
+  camera?: boolean;
+}
+
+const outward = new THREE.Vector2();
+/** Distance from (x, z) to the collider's edge (negative inside), and in `outward` the way out. */
+export function colliderDistance(c: Collider, x: number, z: number): number {
+  const dx = x - c.x;
+  const dz = z - c.z;
+  if (c.hx === undefined || c.hz === undefined) {
+    const d = Math.hypot(dx, dz);
+    if (d > 1e-6) outward.set(dx / d, dz / d);
+    else outward.set(1, 0);
+    return d - (c.r ?? 0);
+  }
+  // Into the rectangle's own frame (the inverse of three's turn about y).
+  const cos = Math.cos(c.yaw ?? 0);
+  const sin = Math.sin(c.yaw ?? 0);
+  const lx = dx * cos - dz * sin;
+  const lz = dx * sin + dz * cos;
+  const qx = Math.abs(lx) - c.hx;
+  const qz = Math.abs(lz) - c.hz;
+  let ox: number;
+  let oz: number;
+  let d: number;
+  if (qx > 0 || qz > 0) {
+    // Outside: towards the nearest point of the edge.
+    const ex = Math.max(qx, 0);
+    const ez = Math.max(qz, 0);
+    d = Math.hypot(ex, ez);
+    ox = Math.sign(lx) * ex;
+    oz = Math.sign(lz) * ez;
+  } else {
+    // Inside: out through the nearer side.
+    d = Math.max(qx, qz);
+    ox = qx > qz ? Math.sign(lx) || 1 : 0;
+    oz = qx > qz ? 0 : Math.sign(lz) || 1;
+  }
+  const len = Math.hypot(ox, oz) || 1;
+  // Back to the world's frame.
+  outward.set((ox * cos + oz * sin) / len, (-ox * sin + oz * cos) / len);
+  return d;
 }
 
 export interface Player {
@@ -79,7 +131,9 @@ export function createPlayer(
   let capsLock = false;
   let enabled = true;
   /** Walking to a seat by itself, then turning to sit. */
-  let approach: { seat: Seat; start: THREE.Vector3 } | null = null;
+  // Walking to a seat: through `via` first (round the bench's end when coming from behind), then to
+  // `start`, where sitting down begins.
+  let approach: { seat: Seat; start: THREE.Vector3; via: THREE.Vector3[] } | null = null;
   let seat: Seat | null = null;
   let seatLift = 0;
   let standingUp = false;
@@ -192,26 +246,26 @@ export function createPlayer(
   const limit = TERRAIN_SIZE / 2 - 60;
 
   /**
-   * Keeps `p` out of the solid circles. Walking into one stops at its edge; but if the character is
-   * already inside (standing up from a bench ends partly in it), it steps out over a few frames
-   * instead of being shoved out in one.
+   * Keeps `p` out of solid things. Walking into one stops at its edge (and slides along it); but if
+   * the character is already inside (standing up from a bench ends partly in it), it steps out over
+   * a few frames instead of being shoved out in one.
    */
   const collide = (p: THREE.Vector3, from: THREE.Vector3, dt: number) => {
     const radius = 0.3;
     for (const c of colliders) {
-      const dx = p.x - c.x;
-      const dz = p.z - c.z;
-      const min = c.r + radius;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < min * min && d2 > 1e-8) {
-        const d = Math.sqrt(d2);
-        const inside = min - Math.hypot(from.x - c.x, from.z - c.z);
-        // How far out it may go this frame: all the way when walking in, at most 1.2 m/s when it
-        // started inside.
-        const push = inside > 0.02 ? Math.min(min - d, dt * 1.2) : min - d;
-        p.x += (dx / d) * push;
-        p.z += (dz / d) * push;
-      }
+      // Quick reject: far from anything this big.
+      const reach = (c.r ?? Math.hypot(c.hx ?? 0, c.hz ?? 0)) + radius + 0.5;
+      if (Math.abs(p.x - c.x) > reach || Math.abs(p.z - c.z) > reach) continue;
+      const depth = radius - colliderDistance(c, p.x, p.z);
+      if (depth <= 0) continue;
+      const ox = outward.x;
+      const oz = outward.y;
+      const startedInside = radius - colliderDistance(c, from.x, from.z) > 0.02;
+      // How far out it may go this frame: all the way when walking in, at most 1.2 m/s when it
+      // started inside.
+      const push = startedInside ? Math.min(depth, dt * 1.2) : depth;
+      p.x += ox * push;
+      p.z += oz * push;
     }
     p.x = THREE.MathUtils.clamp(p.x, -limit, limit);
     p.z = THREE.MathUtils.clamp(p.z, -limit, limit);
@@ -227,19 +281,25 @@ export function createPlayer(
     const flat = Math.hypot(dx, dz);
     if (flat < 1e-4) return max;
     let best = max;
+    // The lens keeps this far from bark and leaves.
+    const margin = 0.4;
     for (const c of colliders) {
-      // Only trunks near the line matter; the circle is widened so the lens keeps clear of the bark.
-      const r = c.r + 0.4;
-      const ox = from.x - c.x;
-      const oz = from.z - c.z;
-      if (Math.abs(ox) > max + r + 1 || Math.abs(oz) > max + r + 1) continue;
-      const a = dx * dx + dz * dz;
-      const b = 2 * (ox * dx + oz * dz);
-      const cc = ox * ox + oz * oz - r * r;
-      const disc = b * b - 4 * a * cc;
-      if (disc < 0) continue;
-      const t = (-b - Math.sqrt(disc)) / (2 * a);
-      if (t > 0.05 && t < best) best = t;
+      if (c.camera === false) continue;
+      const reach = (c.r ?? Math.hypot(c.hx ?? 0, c.hz ?? 0)) + margin;
+      if (Math.abs(from.x - c.x) > max + reach + 1 || Math.abs(from.z - c.z) > max + reach + 1) continue;
+      // Standing right by it (inside the margin already): leave it be, as a wall behind you would.
+      if (colliderDistance(c, from.x, from.z) < margin) continue;
+      const top = c.h === undefined ? Infinity : heightAt(c.x, c.z) + c.h + 0.25;
+      // Along the line to the camera, in steps a little finer than the margin.
+      for (let t = 0.1; t < best; t += 0.1) {
+        const x = from.x + rayDir.x * t;
+        const z = from.z + rayDir.z * t;
+        if (colliderDistance(c, x, z) >= margin) continue;
+        // Over the top of something low: the camera sees past it.
+        if (from.y + rayDir.y * t > top) continue;
+        best = t;
+        break;
+      }
     }
     return Math.max(0.6, best - 0.05);
   };
@@ -308,7 +368,23 @@ export function createPlayer(
         if (current.posture === 'seated') standRequest = true;
         else if (nearSeat) {
           const off = current.sitOffset.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, nearSeat.facing);
-          approach = { seat: nearSeat, start: new THREE.Vector3(nearSeat.x - off.x, 0, nearSeat.z - off.z) };
+          const start = new THREE.Vector3(nearSeat.x - off.x, 0, nearSeat.z - off.z);
+          // Behind the bench (or level with it): round its nearer end first, instead of walking
+          // through the backrest.
+          const fx = Math.sin(nearSeat.facing);
+          const fz = Math.cos(nearSeat.facing);
+          const ax = Math.cos(nearSeat.facing);
+          const az = -Math.sin(nearSeat.facing);
+          const rx = position.x - nearSeat.x;
+          const rz = position.z - nearSeat.z;
+          const via: THREE.Vector3[] = [];
+          if (rx * fx + rz * fz < 0.2) {
+            const side = Math.sign(rx * ax + rz * az) || 1;
+            const endX = nearSeat.x + ax * side * 2.0;
+            const endZ = nearSeat.z + az * side * 2.0;
+            via.push(new THREE.Vector3(endX - fx * 0.2, 0, endZ - fz * 0.2), new THREE.Vector3(endX + fx * 0.9, 0, endZ + fz * 0.9));
+          }
+          approach = { seat: nearSeat, start, via };
         }
         interact = false;
       }
@@ -348,10 +424,13 @@ export function createPlayer(
       approachDone = false;
 
       if (approach) {
-        const to = approach.start.clone().sub(position);
+        // Round the bench first, if coming from behind.
+        while (approach.via.length && Math.hypot(approach.via[0]!.x - position.x, approach.via[0]!.z - position.z) < 0.35) approach.via.shift();
+        const goal = approach.via[0] ?? approach.start;
+        const to = goal.clone().sub(position);
         to.y = 0;
         const d = to.length();
-        if (d < 0.06) {
+        if (!approach.via.length && d < 0.06) {
           // There: turn to face away from the bench, then sit.
           position.set(approach.start.x, 0, approach.start.z);
           let turnBy = ((approach.seat.facing - facing + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
@@ -376,8 +455,8 @@ export function createPlayer(
           placeCamera(dt);
           return;
         }
-        // Walk there, slowing for the last steps.
-        wish.copy(to).normalize().multiplyScalar(Math.min(WALK, 0.4 + d * 1.4));
+        // Walk there, slowing for the last steps (not at the corners of the way round).
+        wish.copy(to).normalize().multiplyScalar(approach.via.length ? WALK : Math.min(WALK, 0.4 + d * 1.4));
       }
 
       // Jumping: Space. Standing, the knees bend first; running, the take-off is at once.
@@ -430,7 +509,8 @@ export function createPlayer(
 
       const next = position.clone().addScaledVector(velocity, dt);
       // Walking up to a seat goes right to the bench, inside its solid circles.
-      if (!approach) collide(next, position, dt);
+      // Kept out of solid things, except on the last steps to a seat (they end at the bench).
+      if (!approach || approach.via.length) collide(next, position, dt);
       if (blocked(next.x, next.z)) {
         // Slide along the water's edge instead of stopping dead.
         const alongX = new THREE.Vector3(next.x, 0, position.z);

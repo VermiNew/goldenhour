@@ -134,3 +134,10 @@ relative to the garment's average. To check a mask, overlay it on the body textu
 - The far lawn colour in the ground shader (`GRASS_FAR_COLOR`, `MEADOW_FAR_COLOR` in `terrain.ts`) has
   to follow the blade colours in `grass.ts`: change one, change the other, or a disc shows round the
   visitor where the blades end.
+- Animation scale: every recording is scaled by one ratio, this character's standing hip height over
+  the recorded person's (the `idle` recording's first frame). Scaling each by its own first frame
+  stretched the sitting recordings (which start seated) half again.
+- Solid things (`Collider` in `player.ts`) are circles or turned rectangles, with a height: walking
+  stops at the edge plus the body's 0.3 m; the camera pulls in only for things taller than the line to
+  it, and `camera: false` skips thin posts. Footprints in `SOLID` (`main.ts`) come from the placed
+  pieces, not the model file: some files are kits of several pieces side by side.

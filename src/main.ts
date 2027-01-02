@@ -41,7 +41,7 @@ import { showLoading } from './ui/loading.ts';
 import { installAtmosphere } from './render/atmosphere.ts';
 import { createDust } from './world/dust.ts';
 import { createGrass } from './world/grass.ts';
-import { POND, SPAWN, placements, pondDistance, seats, trees, walkable } from './world/layout.ts';
+import { POND, SPAWN, placements, pondDistance, seats, trees, walkable, type Placement } from './world/layout.ts';
 import { createProps } from './world/props.ts';
 import { createRain } from './world/rain.ts';
 import { createLife } from './world/life.ts';
@@ -62,18 +62,46 @@ const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() =>
   Radius (m, at scale 1) of the circle a model blocks. The mossy rock set by the pond is a cluster of
   stones about 8 m across at scale 1 (0.3–0.5 there): its circle covers the stones, not the gaps.
 */
-const SOLID: Record<string, number> = {
-  street_lamp_01: 0.18,
-  boulder_01: 1.1,
-  tree_stump_01: 0.45,
-  stone_fire_pit: 0.45,
-  concrete_cat_statue: 0.45,
-  planter_box_01: 0.45,
-  potted_plant_01: 0.45,
-  rock_moss_set_01: 2.6,
-  wooden_picnic_table: 1.0,
-  outdoor_table_chair_set_01: 0.6,
+/**
+  Things you cannot walk through, in the model's own frame (metres at scale 1): a circle of radius
+  `r`, or a rectangle from `x0..x1` by `z0..z1` (measured from the placed pieces: the bench is only
+  the two-seat part of its kit). `h`: how tall, so the camera looks over low things; `camera: false`:
+  the camera ignores it (a thin lamp post).
+*/
+type Solid = { r: number; h: number; camera?: boolean } | { x0: number; x1: number; z0: number; z1: number; h: number };
+const SOLID: Record<string, Solid> = {
+  street_lamp_01: { r: 0.18, h: 3.9, camera: false },
+  boulder_01: { r: 1.0, h: 0.93 },
+  tree_stump_01: { r: 0.7, h: 0.38 },
+  stone_fire_pit: { r: 0.72, h: 0.2 },
+  concrete_cat_statue: { r: 0.15, h: 0.28 },
+  planter_box_01: { x0: -0.46, x1: 0.46, z0: -0.21, z1: 0.21, h: 0.42 },
+  potted_plant_01: { r: 0.35, h: 1.34 },
+  rock_moss_set_01: { r: 2.6, h: 1.1 },
+  wooden_picnic_table: { x0: -1.12, x1: 1.12, z0: -1.5, z1: 1.52, h: 0.75 },
+  outdoor_table_chair_set_01: { x0: -0.45, x1: 0.33, z0: -0.91, z1: 0.92, h: 0.85 },
+  modular_street_seating: { x0: -1.2, x1: 1.25, z0: -0.37, z1: 0.3, h: 0.87 },
+  // A clump of four bushes in a row, up to 2 m tall.
+  shrub_02: { x0: -2.31, x1: 4.26, z0: -1.19, z1: 1.34, h: 1.94 },
 };
+
+/** A placed prop's solid shape in the world. */
+function solidOf(p: Placement, s: Solid): Collider {
+  if ('r' in s) return { x: p.x, z: p.z, r: s.r * p.scale, h: s.h * p.scale, ...(s.camera === false ? { camera: false } : {}) };
+  // The rectangle's middle, turned and scaled into the world (three turns about y: x = lx·cos + lz·sin).
+  const mx = ((s.x0 + s.x1) / 2) * p.scale;
+  const mz = ((s.z0 + s.z1) / 2) * p.scale;
+  const cos = Math.cos(p.yaw);
+  const sin = Math.sin(p.yaw);
+  return {
+    x: p.x + mx * cos + mz * sin,
+    z: p.z - mx * sin + mz * cos,
+    hx: ((s.x1 - s.x0) / 2) * p.scale,
+    hz: ((s.z1 - s.z0) / 2) * p.scale,
+    yaw: p.yaw,
+    h: s.h * p.scale,
+  };
+}
 
 /** Fixed viewpoints: x, z, yaw, pitch. */
 const SHOTS: [number, number, number, number][] = [
@@ -190,15 +218,11 @@ async function start(): Promise<void> {
   const colliders: Collider[] = [
     // Trees by their trunk; bushes by their crown (about 0.38 of their height across the middle),
     // or the character walks half into the leaves.
-    ...spots.map(t => ({ x: t.x, z: t.z, r: t.preset.startsWith('Bush') ? t.height * 0.38 : 0.22 + t.height * 0.018 })),
-    // Things you cannot walk through, as circles (SOLID).
+    ...spots.map(t => (t.preset.startsWith('Bush') ? { x: t.x, z: t.z, r: t.height * 0.38, h: t.height } : { x: t.x, z: t.z, r: 0.22 + t.height * 0.018 })),
+    // Props you cannot walk through (SOLID).
     ...placements()
       .filter(p => p.model in SOLID)
-      .map(p => ({ x: p.x, z: p.z, r: SOLID[p.model]! * p.scale })),
-    // Benches: three circles along the seat (the two-seat bench is about 1.9 m long, 0.6 m deep).
-    ...placements()
-      .filter(p => p.model === 'modular_street_seating')
-      .flatMap(p => [-0.6, 0, 0.6].map(lx => ({ x: p.x + lx * Math.cos(p.yaw) - 0.12 * Math.sin(p.yaw), z: p.z - lx * Math.sin(p.yaw) - 0.12 * Math.cos(p.yaw), r: 0.3 }))),
+      .map(p => solidOf(p, SOLID[p.model]!)),
   ];
   const prompt = document.createElement('div');
   prompt.className = 'prompt';
@@ -280,8 +304,9 @@ async function start(): Promise<void> {
     for (const tick of tickers) tick(dt);
     sky.update(dt, camera);
     updateLight();
-    // Light shafts only from a visible sun: they fade with clouds and at night.
-    sunDiscMaterial.color.copy(sky.lightColor).multiplyScalar(1.6 * THREE.MathUtils.clamp(sky.lightIntensity / 3, 0, 1));
+    // Light shafts only from a visible sun: they fade with clouds and go once it has set (from the
+    // moon they made a glow round it the size of a second sun).
+    sunDiscMaterial.color.copy(sky.lightColor).multiplyScalar(1.6 * THREE.MathUtils.clamp(sky.lightIntensity / 3, 0, 1) * THREE.MathUtils.smoothstep(sky.sunElevation, -3, 1));
     props.setNight(THREE.MathUtils.smoothstep(-sky.sunElevation, -6, 3) * 0.9 + sky.weather.fog * 0.1, camera.position);
     if (benchmarking) avatar.update(dt);
     else if (walk) walk.update(dt);

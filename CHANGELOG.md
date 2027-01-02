@@ -137,6 +137,22 @@ All notable changes to Goldenhour are written here. The format follows
 
 ### Fixed
 
+- Sitting floated the character up to a third of a metre off the seat now and then (when the seated
+  pose changed, with a fidget, after a wave): every recording was scaled by its own first frame as if
+  it started standing, so the seated ones were stretched half again. All are scaled by the recorded
+  person's standing height now.
+- Walking into the ends of benches, the corners of the picnic table and the café chairs: they are
+  solid as rectangles of their real size now (the bench with its armrests is 2.45 m, not 1.8), and the
+  clumps of tall bushes are solid too.
+- Pressing E behind a bench walked through its backrest: the character now goes round the nearer end.
+- The camera rushed into the character's face when a bench, table or lamp post came between them:
+  it looks over anything low now, and ignores thin lamp posts.
+- Night was a bright blue day with a second sun: what you see of the night sky is darker (the light
+  it gives the garden is unchanged), the moon no longer glares through the bloom, and light shafts stop
+  once the sun has set.
+- Pink gravel under the lamps: their light is a warm, yellowish white now.
+- White streaks on the hair seen from above: strands edge-on reflected the sky; hair barely reflects
+  now.
 - The camera jumped 2–3 m in one frame when a tree trunk came between it and the character; it now
   glides in quickly (about 0.3 s) and keeps a wider berth from the bark.
 - Standing up from a bench ended with a jolt: the recording finishes partly inside the bench's solid
